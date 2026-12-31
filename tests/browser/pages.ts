@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { connectGitHub, readStorage, runScenarios, see, until, type Scenario } from './scenarios';
+import { openEditor } from './editing';
+import { loadRealList } from './harness';
+import { choice, connectGitHub, readStorage, runScenarios, see, topicLink, until, type Scenario } from './scenarios';
 
 const CODE = '#include <bits/stdc++.h>\nusing namespace std;\nint main(){ int a,b; cin>>a>>b; cout<<a+b; }';
 const FIXED = CODE.replace('int a,b', 'long long a,b');
 const overflowTest = { verdict: 'WRONG ANSWER', input: '2000000000 2000000000', expected: '4000000000', actual: '-294967296' };
 const passed = { verdict: 'ACCEPTED', input: '1 1', expected: '2', actual: '2' };
-const names = (page: import('playwright-core').Page) => page.locator('.problems tbody a').allInnerTexts();
+const names = (page: import('playwright-core').Page) => page.locator('.tasks tbody a').allInnerTexts();
 
 const scenarios: Scenario[] = [
   ['list: search, filters, sort', async ({ site, open, shot }) => {
@@ -22,22 +24,64 @@ const scenarios: Scenario[] = [
     await page.getByLabel('Search problems').fill('zzz');
     await page.getByRole('button', { name: 'Clear all filters' }).click();
     assert.equal((await names(page)).length, 6);
-    await page.getByLabel('Status').selectOption('attempted');
+    assert.deepEqual((await page.locator('.choices button').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ')), ['All 6', 'Solved 2', 'Left 4', 'Tried 1', 'Not tried 3']);
+    await choice(page, 'Tried').click();
     assert.deepEqual(await names(page), ['Missing Number']);
-    await page.getByLabel('Status').selectOption('todo');
+    await choice(page, 'Not tried').click();
     assert.equal((await names(page)).length, 3);
-    await page.getByLabel('Status').selectOption('all');
-    await page.getByLabel('Topic').selectOption('Dynamic Programming');
+    await topicLink(page, 'Dynamic Programming').click();
+    assert.deepEqual(await names(page), ['Minimizing Coins'], 'the topic and the status work together');
+    assert.equal(await choice(page, 'All').innerText().then((text) => text.replace(/\s+/g, ' ')), 'All 2', 'the counts follow the topic');
+    await choice(page, 'All').click();
     assert.deepEqual(await names(page), ['Dice Combinations', 'Minimizing Coins']);
-    await page.getByLabel('Topic').selectOption('');
+    await topicLink(page, 'All topics').click();
     await page.getByLabel('Sort by').selectOption('least-solved');
     assert.equal((await names(page))[0], 'Counting Rooms');
+    assert.match(await page.locator('.tasks tbody tr').first().innerText(), /Graph Algorithms/, 'without groups each row names its topic');
     await page.getByLabel('Sort by').selectOption('hardest');
     assert.equal((await names(page))[0], 'Minimizing Coins');
     await page.getByRole('button', { name: 'Original list' }).click();
     await until('the CSES list is back', () => page.locator('ul.task-list').first().isVisible());
     await page.getByRole('button', { name: 'Back to CSESmith' }).click();
     await until('the CSES list is hidden', async () => !(await page.locator('ul.task-list').first().isVisible()));
+  }],
+  ['list: solved rows have their own colour, and no percentages', async ({ site, open }) => {
+    site.extraScores = { '1068': 'full', '1083': 'zero', '1192': 'full' };
+    const page = await open('/problemset/');
+    await see(page, 'of 6 solved');
+    const colour = (name: string) => page.locator('.tasks tbody tr', { hasText: name }).evaluate((row) => getComputedStyle(row).backgroundColor);
+    const [solved, tried, open_] = [await colour('Weird Algorithm'), await colour('Missing Number'), await colour('Repetitions')];
+    assert.equal(new Set([solved, tried, open_]).size, 3, `${solved}, ${tried}, ${open_}`);
+    assert.equal(await colour('Counting Rooms'), solved);
+    assert.equal(await page.locator('.tasks').getByRole('img', { name: 'Solved', exact: true }).count(), 2, 'not only a colour');
+    assert.doesNotMatch(await page.locator('.smith').innerText(), /%|success/i);
+    assert.match(await topicLink(page, 'Introductory Problems').innerText(), /1 \/ 3/);
+    assert.equal(await page.locator('.topic-links .done').innerText().then((text) => text.replace(/\s+/g, ' ')), 'Graph Algorithms 1 / 1');
+    // The whole name cell opens the question, as on CSES itself.
+    const cell = (await page.locator('.tasks tbody tr', { hasText: 'Repetitions' }).locator('.name').boundingBox())!;
+    await page.mouse.click(cell.x + cell.width - 10, cell.y + cell.height / 2);
+    await page.waitForURL(/\/problemset\/task\/1069/);
+  }],
+  ['list: a filter far down the page starts at its first row', async ({ site, open }) => {
+    site.realList = await loadRealList();
+    const page = await open('/problemset/');
+    await see(page, 'of 400 solved');
+    await page.evaluate(() => scrollTo(0, 6000));
+    await topicLink(page, 'Geometry').click();
+    assert.equal((await names(page)).length, 16);
+    const first = page.locator('.tasks tbody a').first();
+    const isInView = async () => ((y) => y > 100 && y < 450)((await first.boundingBox())!.y);
+    await until('a short list starts on screen', isInView);
+    await topicLink(page, 'All topics').click();
+    await page.evaluate(() => scrollTo(0, 6000));
+    await choice(page, 'Not tried').click();
+    await until('a long list starts on screen too', isInView);
+    assert.ok((await page.evaluate(() => scrollY)) > 100, 'only as far up as needed');
+    await topicLink(page, 'Geometry').click();
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.getByLabel('Topic', { exact: true }).selectOption('Mathematics');
+    assert.equal(await topicLink(page, 'Mathematics').isVisible(), false, 'small windows have a menu in place of the side list');
+    assert.equal((await names(page)).length, 37);
   }],
   ['list: a star stays after reload', async ({ open }) => {
     const page = await open('/problemset/list/');
@@ -46,14 +90,15 @@ const scenarios: Scenario[] = [
     await page.reload();
     await page.getByLabel('Starred only').check();
     await until('only the starred problem', async () => (await names(page)).join() === 'Repetitions');
-    const task = await open('/problemset/task/1069/');
+    const task = await openEditor(await open('/problemset/task/1069/'));
     await until('star is on in the workspace', async () => (await task.getByRole('button', { name: 'Star this problem' }).getAttribute('aria-pressed')) === 'true');
   }],
   ['list: logged out', async ({ site, open }) => {
     site.isLoggedIn = false;
     const page = await open('/problemset/');
     await see(page, 'Log in to CSES');
-    assert.equal(await page.getByLabel('Status').count(), 0);
+    assert.equal(await page.locator('.choices button').count(), 0);
+    assert.equal(await page.locator('.topic-links').innerText().then((text) => /\d \/ \d/.test(text)), false);
     assert.equal(await page.getByText('Save old solutions').count(), 0);
   }],
   ['list: hidden topics leave no hint', async ({ open, openSettings }) => {
@@ -64,6 +109,7 @@ const scenarios: Scenario[] = [
     await until('list is shown', async () => (await names(page)).length === 6);
     await until('no topic text', async () => !/Dynamic Programming|Graph Algorithms/.test(await page.locator('.smith').innerText()));
     assert.equal((await names(page))[0], 'Counting Rooms');
+    assert.equal(await page.locator('.topic-links').count(), 0);
     const task = await open('/problemset/task/1/');
     assert.equal(await task.getByText('Introductory Problems').isVisible(), false);
   }],
@@ -140,7 +186,7 @@ const scenarios: Scenario[] = [
     await page.getByRole('button', { name: 'What fixed it?' }).click();
     await see(page, '1 line is different.');
     await page.getByRole('button', { name: 'Save to GitHub' }).click();
-    await page.getByRole('link', { name: 'Open it on GitHub' }).waitFor();
+    await page.getByRole('link', { name: 'Open on GitHub' }).waitFor();
     await shot(page, 'accepted');
     const [path, file] = [...site.files][0]!;
     assert.equal(path, 'introductory-problems/1068-sum-task.cpp');
@@ -150,7 +196,7 @@ const scenarios: Scenario[] = [
     assert.equal(saved['timer:1068'].isRunning, false);
     assert.ok(!JSON.stringify(saved).includes('fake-token'), 'the token must not be in storage that pages can reach');
     await page.reload();
-    await page.getByRole('link', { name: 'Open it on GitHub' }).waitFor();
+    await page.getByRole('link', { name: 'Open on GitHub' }).waitFor();
     assert.equal(site.commits.length, 1);
   }],
   ['accepted: own file name, branch, no link, automatic save', async (lab) => {
@@ -166,7 +212,7 @@ const scenarios: Scenario[] = [
     await settings.waitForTimeout(200);
     lab.site.submissions = [{ id: '108', taskId: '1068', verdict: 'ACCEPTED', code: FIXED, tests: [passed] }];
     const page = await lab.open('/problemset/result/108/');
-    await page.getByRole('link', { name: 'Open it on GitHub' }).waitFor();
+    await page.getByRole('link', { name: 'Open on GitHub' }).waitFor();
     assert.deepEqual(lab.site.commits.map(({ path, branch }) => [path, branch]), [['my solutions/cpp/Introductory Problems/Sum Task.cpp', 'practice']]);
     assert.equal(lab.site.files.get('my solutions/cpp/Introductory Problems/Sum Task.cpp')?.content, `${FIXED}\n`);
   }],

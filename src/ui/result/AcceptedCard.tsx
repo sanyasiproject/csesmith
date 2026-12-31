@@ -4,7 +4,7 @@ import { ANALYSIS_URL } from '../../cses/constants';
 import type { ResultPage, SubmissionLink } from '../../cses/types';
 import { saveSolution } from '../../github/saveSolution';
 import { readItem, readSettings, writeItem } from '../../storage/store';
-import { formatTime, messageOf, Notice } from '../common';
+import { formatTime, Icon, messageOf, Notice } from '../common';
 import { CompareView } from '../CompareView';
 
 type PushState = { kind: 'idle' | 'busy' } | { kind: 'done'; url: string } | { kind: 'failed'; error: string };
@@ -53,8 +53,8 @@ export function AcceptedCard({ result, submissions }: { result: ResultPage; subm
       </div>
       <div className="row">
         {push.kind === 'done' ? (
-          <a href={push.url} target="_blank" rel="noreferrer">
-            Open it on GitHub
+          <a className="button" href={push.url} target="_blank" rel="noreferrer">
+            Open on GitHub <Icon name="external" />
           </a>
         ) : (
           <button className="primary" onClick={() => void save()} disabled={push.kind === 'busy'}>
@@ -62,7 +62,9 @@ export function AcceptedCard({ result, submissions }: { result: ResultPage; subm
           </button>
         )}
         {lastFailure && earlier === null && <button onClick={() => void compare()}>What fixed it?</button>}
-        <a href={ANALYSIS_URL}>See your analysis</a>
+        <a className="button" href={ANALYSIS_URL}>
+          <Icon name="chart" /> My analysis
+        </a>
       </div>
       {push.kind === 'failed' && <Notice tone="bad">{push.error}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}

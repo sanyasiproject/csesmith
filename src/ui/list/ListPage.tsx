@@ -111,7 +111,7 @@ export function ListPage({ start }: { start: ProblemList }) {
           </nav>
           <span className="grow" />
           <button className="plain" onClick={() => setOriginal(true)}>
-            Original list
+            <Icon name="list" /> Original list
           </button>
           <button className="plain" onClick={() => void askBackground({ type: 'open-settings' })}>
             <Icon name="settings" /> Settings

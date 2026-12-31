@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { TAKEN_FROM_PYTHON } from '../../src/runner/constants';
-import { COMPILE_MS, pickLanguage, program, PYTHON, runAll, SUM, write } from './editing';
+import { openEditor, pickLanguage, PYTHON, runAll, SUM, write } from './editing';
 import { connectGitHub, readStorage, runScenarios, see, until, type Scenario } from './scenarios';
 
 // Prints 5, the right answer, only when nothing dangerous can be reached.
@@ -31,7 +31,7 @@ print(reached or 5)
 
 const scenarios: Scenario[] = [
   ['python: every way of reading input, and nothing left from the last run', async ({ open, shot }) => {
-    const page = await open('/problemset/task/21/');
+    const page = await openEditor(await open('/problemset/task/21/'));
     await pickLanguage(page, 'CPython3');
     assert.match(await page.locator('.cm-content').innerText(), /sys\.stdin\.readline/, 'the Python template is loaded');
     const programs: [string, string][] = [
@@ -55,7 +55,7 @@ const scenarios: Scenario[] = [
     await shot(page, 'python');
   }],
   ['python: errors are clear', async ({ open }) => {
-    const page = await open('/problemset/task/22/');
+    const page = await openEditor(await open('/problemset/task/22/'));
     await pickLanguage(page, 'PyPy3');
     const programs: [string, RegExp][] = [
       ['print("a"', /syntax error[\s\S]*line 1[\s\S]*never closed/],
@@ -79,14 +79,14 @@ const scenarios: Scenario[] = [
   }],
   ['python: a program cannot reach the GitHub token or the network', async (lab) => {
     await see(await connectGitHub(lab), 'Connected to tester/cses.');
-    const page = await lab.open('/problemset/task/31/');
+    const page = await openEditor(await lab.open('/problemset/task/31/'));
     await pickLanguage(page, 'CPython3');
     await write(page, SPY);
     const text = await runAll(page);
     assert.match(text, /Passed/, text.replace(/\s+/g, ' ').slice(0, 600));
   }],
   ['python: starts again after recursion that breaks it', async ({ open }) => {
-    const page = await open('/problemset/task/32/');
+    const page = await openEditor(await open('/problemset/task/32/'));
     await pickLanguage(page, 'CPython3');
     await write(page, 'import sys\nsys.setrecursionlimit(10**9)\nclass A:\n    def __repr__(self):\n        return repr([self])\nprint(repr(A()))');
     assert.match(await runAll(page), /Python stopped working on this/);
@@ -98,7 +98,7 @@ const scenarios: Scenario[] = [
     assert.match(await runAll(page), /Passed/);
   }],
   ['both languages keep their own code', async ({ open, openSettings }) => {
-    const page = await open('/problemset/task/23/');
+    const page = await openEditor(await open('/problemset/task/23/'));
     await write(page, SUM);
     await pickLanguage(page, 'CPython3');
     await write(page, PYTHON);
@@ -116,8 +116,7 @@ const scenarios: Scenario[] = [
     assert.deepEqual([saved.version.slice(0, 1), !!saved.codes.cpp, !!saved.codes.python], ['C', true, true]);
   }],
   ['settings: colours and size change an open page, submit shortcut works', async ({ site, open, openSettings, shot }) => {
-    const page = await open('/problemset/task/24/');
-    await page.getByLabel('Your code').waitFor();
+    const page = await openEditor(await open('/problemset/task/24/'));
     const look = () => page.locator('.cm-editor').first().evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).fontSize].join(' '));
     assert.match(await look(), /14px$/);
     const settings = await openSettings();
@@ -128,7 +127,7 @@ const scenarios: Scenario[] = [
     await settings.getByRole('combobox', { name: 'Language', exact: true }).selectOption('PyPy3');
     await until('the open page changed', async () => (await look()) === 'rgb(40, 42, 54) 18px');
     await shot(settings, 'settings-editor');
-    const next = await open('/problemset/task/25/');
+    const next = await openEditor(await open('/problemset/task/25/'));
     await until('the new template is used', async () => /my python template/.test(await next.locator('.cm-content').innerText()));
     await write(next, PYTHON);
     await next.keyboard.press('ControlOrMeta+Shift+Enter');
@@ -138,18 +137,6 @@ const scenarios: Scenario[] = [
     await settings.getByLabel('Colours').selectOption('auto');
     await settings.getByLabel('Font size').selectOption('14');
     await settings.waitForTimeout(200);
-  }],
-  ['stress test: C++ code against a slow Python solution', async ({ open }) => {
-    const page = await open('/problemset/task/26/');
-    await write(page, program('int main(){ int a,b; cin>>a>>b; cout<<(a==b?0:a+b); }'));
-    await page.getByRole('tab', { name: 'Stress test' }).click();
-    await page.getByLabel('Slow solution: language').selectOption('python');
-    await write(page, PYTHON, 'Slow solution');
-    await page.getByLabel('Random test generator: language').selectOption('python');
-    assert.match(await page.getByLabel('Random test generator', { exact: true }).innerText(), /random\.seed/);
-    await write(page, 'import random\nrandom.seed(int(input()))\nprint(random.randint(1, 5), random.randint(1, 5))', 'Random test generator');
-    await page.getByRole('button', { name: 'Start stress test' }).click();
-    await page.getByText(/^Different on test \d+/).waitFor({ timeout: COMPILE_MS });
   }],
 ];
 

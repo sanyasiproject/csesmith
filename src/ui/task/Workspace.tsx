@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ANALYSIS_URL, CSES_ORIGIN, MAX_CODE_BYTES } from '../../cses/constants';
+import { flushSync } from 'react-dom';
+import { CSES_ORIGIN, MAX_CODE_BYTES } from '../../cses/constants';
 import type { TaskPage } from '../../cses/types';
 import { sameOutput } from '../../engine/tokens';
 import { askBackground } from '../../github/askBackground';
@@ -18,7 +19,7 @@ import { StressTab } from './StressTab';
 import { TestsTab } from './TestsTab';
 import type { TestCard, TestOutcome } from './types';
 import { useDock } from './useDock';
-import { useTimer } from './useTimer';
+import { useTimer, type TimerControl } from './useTimer';
 
 const TABS = { tests: 'Tests', stress: 'Stress test', compare: 'Compare' } as const;
 type TabId = keyof typeof TABS;
@@ -30,10 +31,22 @@ interface Message {
   text: string;
 }
 
-export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: boolean }) {
+const TimerButton = ({ className, control: { timer, start, pause } }: { className: string; control: TimerControl }) => {
+  const name = timer.isRunning ? 'Pause timer' : 'Start timer';
+  return (
+    <button className={className} onClick={timer.isRunning ? pause : start} aria-label={name} title={name}>
+      <Icon name={timer.isRunning ? 'pause' : 'play'} />
+      <span className="clock">{formatTime(timer.seconds)}</span>
+    </button>
+  );
+};
+
+export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage; isLoggedIn: boolean; isOpenAtStart: boolean }) {
   const theme = usePageTheme();
-  const dock = useDock();
-  const { timer, start, pause, reset } = useTimer(task.id);
+  const dock = useDock(task.id, isOpenAtStart);
+  const root = useRef<HTMLDivElement>(null);
+  const control = useTimer(task.id);
+  const { timer, start, reset } = control;
   const [isStarred, toggleStar] = useStar(task.id);
   const { colors, fontSize } = useSettings();
   const look = { theme, colors, fontSize };
@@ -158,25 +171,32 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
     changeCode(initial.templates[language]);
   };
 
+  // Opening puts the cursor into the code, closing puts it back on the button.
+  const moveFocus = (switchView: () => void, target: string) => () => {
+    flushSync(switchView);
+    root.current?.querySelector<HTMLElement>(target)?.focus();
+  };
+
   if (!dock.isOpen) {
+    const hasOwnCode = initial !== null && (Object.keys(codes) as Language[]).some((name) => codes[name] !== initial.templates[name]);
     return (
-      <div className="smith" data-theme={theme}>
-        <button className="primary reopen" onClick={dock.open}>
-          Open CSESmith
-        </button>
+      <div className="smith corner" data-theme={theme} ref={root}>
+        {timer.isRunning && <TimerButton className="" control={control} />}
+        {initial && (
+          <button className="primary opener" onClick={moveFocus(dock.open, '.cm-content')}>
+            <Icon name="code" /> {hasOwnCode ? 'Continue my code' : 'Write code'}
+          </button>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="smith dock" data-theme={theme}>
+    <div className="smith dock" data-theme={theme} ref={root}>
       <div className="grip" {...dock.grip} />
       <div className="bar row">
         <span className="brand">CSESmith</span>
-        <button className="plain" onClick={timer.isRunning ? pause : start} aria-label={timer.isRunning ? 'Pause timer' : 'Start timer'} title={timer.isRunning ? 'Pause timer' : 'Start timer'}>
-          <Icon name={timer.isRunning ? 'pause' : 'play'} />
-          <span className="clock">{formatTime(timer.seconds)}</span>
-        </button>
+        <TimerButton className="plain" control={control} />
         {timer.seconds > 0 && (
           <button className="icon plain" onClick={reset} aria-label="Reset timer" title="Reset timer">
             <Icon name="reset" />
@@ -186,13 +206,10 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
         <button className={`icon plain ${isStarred ? 'on' : ''}`} onClick={toggleStar} aria-pressed={isStarred} aria-label="Star this problem" title="Star this problem">
           <Icon name="star" isFilled={isStarred} />
         </button>
-        <a className="button icon plain" href={ANALYSIS_URL} aria-label="Your analysis" title="Your analysis">
-          <Icon name="chart" />
-        </a>
         <button className="icon plain" onClick={() => void askBackground({ type: 'open-settings' })} aria-label="Settings" title="Settings">
           <Icon name="settings" />
         </button>
-        <button className="icon plain" onClick={dock.close} aria-label="Hide CSESmith" title="Hide CSESmith">
+        <button className="icon plain" onClick={moveFocus(dock.close, '.opener')} aria-label="Close the editor" title="Close the editor">
           <Icon name="close" />
         </button>
       </div>
@@ -208,9 +225,7 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
             Submit to CSES
           </button>
           <span className="grow" />
-          <button className="plain" onClick={useTemplate}>
-            Use template
-          </button>
+          <button onClick={useTemplate}>Use template</button>
           <select aria-label="Language" value={version} disabled={isBusy} onChange={(event) => changeVersion(event.target.value as Version)}>
             {VERSIONS.map((name) => (
               <option key={name} value={name}>

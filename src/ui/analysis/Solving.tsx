@@ -38,7 +38,7 @@ const Tries = ({ tasks, history }: { tasks: CatalogTask[]; history: Map<string, 
         {most.length === 0 ? (
           <p className="muted">No problem took more than one try.</p>
         ) : (
-          <ul>
+          <ul className="ranking">
             {most.map(({ taskId, tries: count, isSolved }) => (
               <li key={taskId} className="row spread">
                 <a href={`/problemset/task/${taskId}`}>{names.get(taskId) ?? `Problem ${taskId}`}</a>

@@ -1,13 +1,22 @@
 /* Small changes to the CSES page itself. */
-html.csesmith-docked body { padding-right: var(--csesmith-width, 50vw); }
-html.csesmith-docked .nav.sidebar { display: none; }
+html.csesmith-docked body { padding-right: var(--csesmith-width, 46vw); }
+/* The other questions and your submissions stay beside the question, and move below it when the space is narrow. */
+html.csesmith-docked .skeleton { container-type: inline-size; }
+@media (min-width: 929px) {
+  html.csesmith-docked .nav.sidebar { width: clamp(190px, 30%, 288px); }
+}
+@container (max-width: 560px) {
+  html.csesmith-docked .content-wrapper { flex-direction: column; }
+  html.csesmith-docked .nav.sidebar { width: 100%; border-left: 0; border-top: 1px solid gray; }
+}
 html.csesmith-locked .content .closeable:has(h4[id^='test']) { display: none; }
 html.csesmith-list:not(.csesmith-original) .content > :not(csesmith-list) { display: none; }
-html.csesmith-list .skeleton, html.csesmith-list .header > div { max-width: 1100px; }
 html.csesmith-list body .content { max-width: none; }
 html.csesmith-hide-topics .nav.sidebar > h4:first-child,
 html.csesmith-hide-topics .nav.sidebar > h4:first-child ~ a[href*='/task/'] { display: none; }
 
-@media (max-width: 900px) {
+@media (max-width: 928px) {
+  /* The last line of a question can be scrolled above the button. */
+  body:has(> csesmith-workspace) { padding-bottom: 72px; }
   html.csesmith-docked body { padding-right: 0; padding-bottom: 65vh; }
 }

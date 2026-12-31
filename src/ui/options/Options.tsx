@@ -9,7 +9,7 @@ import { COLOR_LABELS, DEFAULT_SETTINGS, DEFAULT_TEMPLATES, FONT_SIZES } from '.
 import { readSettings, writeSettings } from '../../storage/store';
 import type { EditorColors, Settings } from '../../storage/types';
 import { CodeEditor } from '../CodeEditor';
-import { Notice, type Tone } from '../common';
+import { Icon, Notice, type Tone } from '../common';
 import type { Theme } from '../hooks';
 
 const EXAMPLE: Solution = { taskId: '1083', taskName: 'Missing Number', section: 'Introductory Problems', language: 'C++', submissionId: '', code: '' };
@@ -82,6 +82,7 @@ export function Options({ theme }: { theme: Theme }) {
 
         <section className="stack">
           <h2>Practice</h2>
+          <Check label="Open the editor by itself with every question" isOn={settings.openEditor} onChange={(openEditor) => change({ openEditor })} />
           <Check label="Hide topic names, because they give away the solution" isOn={settings.hideTopics} onChange={(hideTopics) => change({ hideTopics })} />
           <Check label="Hide test details on failed submissions until I ask for them" isOn={settings.lockResults} onChange={(lockResults) => change({ lockResults })} />
         </section>
@@ -150,16 +151,16 @@ export function Options({ theme }: { theme: Theme }) {
             <input value={settings.repo} placeholder="your-name/cses-solutions" onChange={(event) => change({ repo: cleanRepo(event.target.value) })} />
           </label>
           <div className="field">
-            <label className="field">
-              <span>Token</span>
-              <input type="password" autoComplete="off" value={token} placeholder={hasToken ? 'A token is saved. Paste a new one to replace it.' : 'github_pat_…'} onChange={(event) => setToken(event.target.value)} />
-            </label>
-            <p className="muted small">
-              <a href={TOKEN_PAGE} target="_blank" rel="noreferrer">
-                Create a token on GitHub
+            <div className="row">
+              <h3 className="grow">
+                <label htmlFor="token">Token</label>
+              </h3>
+              <a className="button" href={TOKEN_PAGE} target="_blank" rel="noreferrer">
+                Create a token <Icon name="external" />
               </a>
-              : choose “Only select repositories”, pick this repository, and set Contents to “Read and write”.
-            </p>
+            </div>
+            <input id="token" type="password" autoComplete="off" value={token} placeholder={hasToken ? 'A token is saved. Paste a new one to replace it.' : 'github_pat_…'} onChange={(event) => setToken(event.target.value)} />
+            <p className="muted small">On GitHub, choose “Only select repositories”, pick this repository, and set Contents to “Read and write”.</p>
           </div>
           <div className="row">
             <button className="primary" onClick={() => void connect()} disabled={isChecking}>

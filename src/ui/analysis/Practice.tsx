@@ -56,11 +56,13 @@ const DayPanel = ({ day, text, submissions, solves, names }: { day: Day; text: s
       <ol className="entries">
         {submissions.map((item) => (
           <li key={item.id}>
-            <a className="clock" href={`/problemset/result/${item.id}/`} title="Open this submission">
-              {formatClock(item.submittedAt)}
-            </a>
+            <span className="clock">{formatClock(item.submittedAt)}</span>
             <a href={`/problemset/task/${item.taskId}`}>{names.get(item.taskId) ?? `Problem ${item.taskId}`}</a>
-            {solves.includes(item) ? <Pill tone="good">Solved</Pill> : <Pill>{item.isAccepted ? 'Accepted again' : 'Not accepted'}</Pill>}
+            <a href={`/problemset/result/${item.id}/`} title="Open this submission">
+              <Pill tone={solves.includes(item) ? 'good' : 'plain'}>
+                {solves.includes(item) ? 'Solved' : item.isAccepted ? 'Accepted again' : 'Not accepted'} <Icon name="chevron" />
+              </Pill>
+            </a>
           </li>
         ))}
       </ol>
@@ -177,10 +179,12 @@ export function Practice({ tasks, state }: { tasks: CatalogTask[]; state: Histor
             />
           </div>
           <details>
-            <summary>Show the numbers in tables</summary>
+            <summary>
+              <Icon name="chevron" /> Show the numbers in tables
+            </summary>
             <div className="charts" style={{ marginTop: 12 }}>
               <NumberTable title="Month" rows={byMonth} />
-              <NumberTable title="Day of the week" rows={byWeekday} />
+              <NumberTable title="Weekday" rows={byWeekday} />
               <NumberTable title="Time of day" rows={byHour} />
             </div>
           </details>

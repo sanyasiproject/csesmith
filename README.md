@@ -2,20 +2,24 @@
 
 A free browser extension that turns the [CSES Problem Set](https://cses.fi/problemset/) into a full practice workspace. It has no server, no account and no AI. CSESmith is not an official CSES product.
 
-![Editor beside a problem](docs/editor.png)
+![The editor beside a problem, with the other problems and your submissions still in view](docs/editor.png)
 
 ## What it does
 
+- **See what is solved at a glance.** Solved problems have a green row and tried ones a yellow row. Buttons above the list show only the solved, tried or untried ones, with a count for each topic beside it.
+- **Practise without distraction.** A problem opens alone, as CSES shows it. **Write code** opens the editor beside it, and the other problems of the topic and your submissions stay in view. A setting opens the editor by itself.
 - **See your practice.** The Analysis page shows how many problems you solved and how many are left, as numbers and in percent, for each topic. A year graph shows every day you submitted, your streaks, and the months, weekdays and hours you practise most. Select a day to see its submissions with their exact times.
-- **Write and run C++ and Python beside the problem.** The samples are filled in, and you can add your own tests. Your output is compared with the correct one. Each problem keeps its C++ and Python code apart.
+- **Write and run C++ and Python.** The samples are filled in, and you can add your own tests. Your output is compared with the correct one. Each problem keeps its C++ and Python code apart.
 - **Submit from the editor.** CSESmith fills CSES's own submit form, so your login stays with CSES.
 - **Find your own bugs.** On a failed submission, help opens one step at a time: the smallest failed test, the correct output, your output, then your guess. It tells you if your guess fits the evidence, and never names the bug.
 - **Stress test.** Runs your code against a slow solution on random tests, and stops at the first difference. The slow solution can be in the other language.
 - **Compare two codes** line by line, for example your last failed try with the accepted one.
 - **Save to GitHub** in the folder and with the file name you choose. Each file starts with a link to the problem. Old accepted solutions can be saved in one go.
-- **Search, filter, sort and star** problems, and see your time per problem. The filters stay in the address, so Back and reload keep them.
+- **Search, sort and star** problems, and see your time per problem. The filters stay in the address, so Back and reload keep them.
 - **Hide topic names**, because they often give away the solution.
 - **Make the editor yours:** eight colour sets, font size, and a template for each language. `Ctrl/Cmd + Enter` runs all tests and `Ctrl/Cmd + Shift + Enter` submits.
+
+![The problem list with solved and tried rows](docs/list.png)
 
 ![The Analysis page](docs/analysis.png)
 
