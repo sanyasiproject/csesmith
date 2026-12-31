@@ -10,6 +10,7 @@ import { isLoggedIn, parseAccount, parseList, parseResult, parseSubmissions, par
 import { readSettings, takePending } from '../../storage/store';
 import { Icon, messageOf, Notice } from '../../ui/common';
 import { usePageTheme } from '../../ui/hooks';
+import { OutdatedNote } from '../../ui/OutdatedNote';
 import { ListPage } from '../../ui/list/ListPage';
 import { ResultPanel } from '../../ui/result/ResultPanel';
 import { Workspace } from '../../ui/task/Workspace';
@@ -30,7 +31,12 @@ async function show(ctx: ContentScriptContext, { name, anchor, append }: Place, 
     append,
     onMount: (container) => {
       const root = createRoot(container);
-      root.render(content);
+      root.render(
+        <>
+          {content}
+          <OutdatedNote />
+        </>,
+      );
       return root;
     },
     onRemove: (root) => root?.unmount(),
