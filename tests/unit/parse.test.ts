@@ -1,11 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { parseAccount, parseCatalog, parseList, parseResult, parseSubmissionsPage, parseTask } from '../../src/cses/parse';
+import { parseAccount, parseCatalog, parseList, parseResult, parseSubmissionsPage, parseTask, withoutScripts } from '../../src/cses/parse';
 import { listPage, resultPage, taskPage, viewPage, type FakeLink } from '../fixtures/pages';
 
 const dom = (html: string) => new JSDOM(html).window.document;
 const link = (id: string, score: string, time = '2026-07-07 09:36:07'): FakeLink => ({ id, score, time });
+
+describe('withoutScripts', () => {
+  it('removes scripts and handlers, and nothing else', () => {
+    const html = `<body class="a" onload="go('>')"><script>if (1 < 2) run();</script><a class="menu" onclick='x("1")' href="/?q= onclick=1">M</a><img onerror=go() src="x"><pre>&lt;p onclick="a()"&gt; if (a < b) on = "c";</pre></body>`;
+    expect(withoutScripts(html)).toBe(`<body class="a"><a class="menu" href="/?q= onclick=1">M</a><img src="x"><pre>&lt;p onclick="a()"&gt; if (a < b) on = "c";</pre></body>`);
+  });
+
+  it('keeps everything the extension reads from the real page', () => {
+    const html = readFileSync('tests/fixtures/task.html', 'utf8');
+    const clean = withoutScripts(html);
+    expect(html).toMatch(/onclick=/);
+    expect(clean).not.toMatch(/<script|\son[a-z]+="/i);
+    expect(parseTask(dom(clean), '/problemset/task/1068')).toEqual(parseTask(dom(html), '/problemset/task/1068'));
+  });
+});
 
 describe('task page', () => {
   it('reads the real public page', () => {

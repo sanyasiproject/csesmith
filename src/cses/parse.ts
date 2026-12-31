@@ -6,6 +6,12 @@ const text = (el: Element | null | undefined): string => (el?.textContent ?? '')
 const idFrom = (href: string | null | undefined, kind: 'task' | 'result'): string | null =>
   new RegExp(`/problemset/${kind}/(\\d+)`).exec(href ?? '')?.[1] ?? null;
 
+// Extension pages may not hold inline scripts, and Chrome reports those of a CSES page as errors.
+export const withoutScripts = (html: string): string =>
+  html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi, (tag) => tag.replace(/("[^"]*"|'[^']*')|\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, (_, value?: string) => value ?? ''));
+
 // The number at the end of the profile link, or null when logged out.
 export function parseAccount(doc: Document): string | null {
   const href = doc.querySelector(SELECTORS.account)?.getAttribute('href') ?? '';
