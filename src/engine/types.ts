@@ -1,4 +1,5 @@
 import type { Verdict } from '../cses/types';
+import type { Language } from '../languages/types';
 
 export type BugType =
   | 'overflow'
@@ -30,6 +31,8 @@ export interface FailureContext {
   failedTests: number;
   totalTests: number;
   code: string;
+  // Null for languages that the rules do not know.
+  language: Language | null;
 }
 
 export interface Finding {

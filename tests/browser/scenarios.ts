@@ -27,7 +27,7 @@ export async function runScenarios(group: string, scenarios: Scenario[], isShare
   if (failed) process.exitCode = 1;
 }
 
-export const see = (page: Page, text: string | RegExp) => page.getByText(text).first().waitFor({ timeout: WAIT_MS });
+export const see = (page: Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first().waitFor({ timeout: WAIT_MS });
 
 export async function until(what: string, isTrue: () => Promise<boolean> | boolean, timeoutMs = WAIT_MS): Promise<void> {
   const end = Date.now() + timeoutMs;
@@ -47,3 +47,14 @@ export async function connectGitHub(lab: Lab, repo = 'tester/cses'): Promise<Pag
   await page.getByRole('button', { name: 'Save and check' }).click();
   return page;
 }
+
+const INDIA = '+05:30';
+
+// A moment some days ago, on the clock of the test browser.
+export function indiaTime(daysAgo: number, clock: string): number {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(Date.now());
+  return Date.parse(`${today}T${clock}:00${INDIA}`) - daysAgo * 86_400_000;
+}
+
+// The same moment as CSES prints it.
+export const finnishTime = (at: number): string => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Helsinki', dateStyle: 'short', timeStyle: 'medium' }).format(at);

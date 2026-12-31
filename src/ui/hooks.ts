@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { wait } from '../cses/api';
 import { SELECTORS } from '../cses/constants';
 import { DEFAULT_SETTINGS } from '../storage/constants';
-import { readItem, readSettings, removeItem, writeItem } from '../storage/store';
+import { readItem, readSettings, removeItem, watchSettings, writeItem } from '../storage/store';
 import type { Settings } from '../storage/types';
+import { messageOf } from './common';
 
 export type Theme = 'light' | 'dark';
 
@@ -21,9 +23,14 @@ export function usePageTheme(): Theme {
   return theme;
 }
 
+// Changes made on the settings page show up here at once.
 export function useSettings(): Settings {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  useEffect(() => void readSettings().then(setSettings), []);
+  useEffect(() => {
+    const load = () => void readSettings().then(setSettings);
+    load();
+    return watchSettings(load);
+  }, []);
   return settings;
 }
 
@@ -62,4 +69,59 @@ export function useDelayedSave(save: () => void, delayMs: number): { schedule: (
     };
   }, [flush]);
   return { schedule, flush };
+}
+
+const MAX_FAILURES_IN_A_ROW = 3;
+
+export interface QueueState {
+  isRunning: boolean;
+  done: number;
+  total: number;
+  current: string;
+  failures: string[];
+}
+
+export interface Queue<T> extends QueueState {
+  start: (items: T[]) => Promise<void>;
+  stop: () => void;
+}
+
+const IDLE: QueueState = { isRunning: false, done: 0, total: 0, current: '', failures: [] };
+
+// Works through a list one item at a time, with a pause after each, so no site gets many requests at once.
+export function useQueue<T extends { name: string }>(work: (item: T) => Promise<void>, gapMs: number): Queue<T> {
+  const [state, setState] = useState(IDLE);
+  const latest = useRef(work);
+  const isBusy = useRef(false);
+  const isStopped = useRef(false);
+  latest.current = work;
+
+  const start = useCallback(
+    async (items: T[]) => {
+      if (isBusy.current || items.length === 0) return;
+      isBusy.current = true;
+      isStopped.current = false;
+      setState({ ...IDLE, isRunning: true, total: items.length });
+      let inARow = 0;
+      for (const item of items) {
+        setState((now) => ({ ...now, current: item.name }));
+        try {
+          await latest.current(item);
+          inARow = 0;
+          setState((now) => ({ ...now, done: now.done + 1 }));
+        } catch (error) {
+          inARow++;
+          setState((now) => ({ ...now, failures: [...now.failures, `${item.name}: ${messageOf(error)}`] }));
+        }
+        if (isStopped.current || inARow >= MAX_FAILURES_IN_A_ROW) break;
+        await wait(gapMs);
+      }
+      isBusy.current = false;
+      setState((now) => ({ ...now, isRunning: false, current: '' }));
+    },
+    [gapMs],
+  );
+  const stop = useCallback(() => void (isStopped.current = true), []);
+  useEffect(() => stop, [stop]);
+  return { ...state, start, stop };
 }

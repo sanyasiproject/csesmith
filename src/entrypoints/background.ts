@@ -4,6 +4,7 @@ import { checkRepository, pushSolution } from '../github/client';
 import { readToken } from '../github/tokenStore';
 import type { BackgroundReply, BackgroundRequest } from '../github/types';
 import { readSettings } from '../storage/store';
+import { upgradeStorage } from '../storage/upgrade';
 
 async function answer(request: BackgroundRequest): Promise<string> {
   if (request.type === 'open-settings') {
@@ -16,6 +17,7 @@ async function answer(request: BackgroundRequest): Promise<string> {
 }
 
 export default defineBackground(() => {
+  browser.runtime.onInstalled.addListener(() => void upgradeStorage());
   browser.action.onClicked.addListener(() => void browser.runtime.openOptionsPage());
 
   browser.runtime.onMessage.addListener((request: BackgroundRequest, sender, sendResponse: (reply: BackgroundReply) => void) => {

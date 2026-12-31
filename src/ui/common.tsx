@@ -8,6 +8,13 @@ const PATHS = {
   settings: 'M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7M10.5 3v3M5.5 10v3',
   pause: 'M5.5 3.5v9M10.5 3.5v9',
   reset: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3',
+  check: 'M3.5 8.5l3 3 6-7',
+  cross: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
+  chart: 'M3 13.5V8M8 13.5V2.5M13 13.5V5.5',
+  flame: 'M8.2 1.8c.3 2.7 3.6 3.9 3.6 7.5a3.8 3.8 0 0 1-7.6 0c0-1.5.7-2.5 1.5-3.3.2 1 .7 1.5 1.3 1.7-.3-2 .2-4.4 1.2-5.9z',
+  trophy: 'M5 2.5h6v4a3 3 0 0 1-6 0zM5 3.8H2.7c0 2 .8 3 2.5 3.2M11 3.8h2.3c0 2-.8 3-2.5 3.2M8 9.5v2.5M5.5 13.5h5',
+  calendar: 'M2.8 4h10.4v9.2H2.8zM2.8 7h10.4M5.5 2.5v2.8M10.5 2.5v2.8',
+  send: 'M8 10.5V2.8M4.8 6L8 2.8 11.2 6M2.8 10.5v2.7h10.4v-2.7',
 };
 
 export type IconName = keyof typeof PATHS;
@@ -28,10 +35,48 @@ export const Notice = ({ tone = 'plain', children }: { tone?: Tone; children: Re
 export const Pill = ({ tone = 'plain', children }: { tone?: Tone; children: ReactNode }) => <span className={`pill ${tone}`}>{children}</span>;
 
 export const Meter = ({ value, total }: { value: number; total: number }) => (
-  <div className="meter" aria-hidden="true">
+  <div className="meter" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuenow={value} aria-valuemax={total}>
     <span style={{ width: `${total ? (value / total) * 100 : 0}%` }} />
   </div>
 );
+
+export const Tile = ({ icon, color, label, value, note }: { icon: IconName; color: string; label: string; value: string; note: string }) => (
+  <div className="tile">
+    <span className={`badge ${color}`}>
+      <Icon name={icon} />
+    </span>
+    <div>
+      <p className="muted small">{label}</p>
+      <p className="value">{value}</p>
+      <p className="muted small">{note}</p>
+    </div>
+  </div>
+);
+
+// Solved, tried and not tried in one bar. The numbers always stand beside it as text.
+export const Split = ({ solved, tried, total }: { solved: number; tried: number; total: number }) => (
+  <div className="split" aria-hidden="true">
+    {solved > 0 && <span className="solved" style={{ flexGrow: solved }} />}
+    {tried > 0 && <span className="tried" style={{ flexGrow: tried }} />}
+    {total > solved + tried && <span style={{ flexGrow: total - solved - tried }} />}
+  </div>
+);
+
+export const SplitLegend = () => (
+  <ul className="legend small muted">
+    <li>
+      <span className="key solved" /> Solved
+    </li>
+    <li>
+      <span className="key tried" /> Tried, not solved
+    </li>
+    <li>
+      <span className="key" /> Not tried
+    </li>
+  </ul>
+);
+
+export const countOf = (count: number, one: string, many = `${one}s`): string => `${count.toLocaleString('en')} ${count === 1 ? one : many}`;
 
 export function formatTime(seconds: number): string {
   const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];

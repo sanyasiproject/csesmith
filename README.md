@@ -6,14 +6,18 @@ A free browser extension that turns the [CSES Problem Set](https://cses.fi/probl
 
 ## What it does
 
-- **Write and run C++ beside the problem.** The samples are filled in, and you can add your own tests. Your output is compared with the correct one.
+- **See your practice.** The Analysis page shows how many problems you solved and how many are left, as numbers and in percent, for each topic. A year graph shows every day you submitted, your streaks, and the months, weekdays and hours you practise most. Select a day to see its submissions with their exact times.
+- **Write and run C++ and Python beside the problem.** The samples are filled in, and you can add your own tests. Your output is compared with the correct one. Each problem keeps its C++ and Python code apart.
 - **Submit from the editor.** CSESmith fills CSES's own submit form, so your login stays with CSES.
 - **Find your own bugs.** On a failed submission, help opens one step at a time: the smallest failed test, the correct output, your output, then your guess. It tells you if your guess fits the evidence, and never names the bug.
-- **Stress test.** Runs your code against a slow solution on random tests, and stops at the first difference.
+- **Stress test.** Runs your code against a slow solution on random tests, and stops at the first difference. The slow solution can be in the other language.
 - **Compare two codes** line by line, for example your last failed try with the accepted one.
 - **Save to GitHub** in the folder and with the file name you choose. Each file starts with a link to the problem. Old accepted solutions can be saved in one go.
-- **Search, filter, sort and star** problems, and see your progress, your time per problem and your weak areas.
+- **Search, filter, sort and star** problems, and see your time per problem. The filters stay in the address, so Back and reload keep them.
 - **Hide topic names**, because they often give away the solution.
+- **Make the editor yours:** eight colour sets, font size, and a template for each language. `Ctrl/Cmd + Enter` runs all tests and `Ctrl/Cmd + Shift + Enter` submits.
+
+![The Analysis page](docs/analysis.png)
 
 ![Guessing the bug](docs/guess.png)
 
@@ -41,11 +45,12 @@ For Firefox, run `npm run build:firefox`, open `about:debugging#/runtime/this-fi
 | Part | Job |
 | --- | --- |
 | Content script (React) | Draws the interface on cses.fi, inside a shadow DOM so styles do not mix |
-| Runner page | A hidden extension page that compiles C++ with Clang (WebAssembly) and runs it in a worker, so an endless loop can be stopped |
+| Runner page | A hidden extension page that compiles C++ with Clang and runs Python with Pyodide (both WebAssembly). Programs run in a worker, so an endless loop can be stopped, and they cannot reach the network or your GitHub token |
 | Rule engine | Looks at the failed tests and judges a guess with fixed rules |
+| Analysis | Reads the times of your submissions once from CSES, keeps them in your browser, and works out days, streaks and topics from them |
 | Background worker | The only part that reads the GitHub token and talks to GitHub |
 
-The first run takes about 15 to 40 seconds while the C++ library is prepared. Later runs take a second or two.
+The first C++ run takes about 15 to 40 seconds while the C++ library is prepared, once for each C++ version. Later runs take a second or two. Python needs a second or two to start.
 
 ## How good is the guess check?
 
@@ -60,12 +65,19 @@ The first run takes about 15 to 40 seconds while the C++ library is prepared. La
 | Right guess not offered as a choice | 1% | 4% |
 | Wrong guess wrongly confirmed | 1% (6 of 405) | 0% (0 of 129) |
 
-The tasks and the rules have the same author and the unseen set is small, so treat these numbers as a guide.
+The planted bugs are in C++ only; the Python rules have unit tests but were not measured this way. The tasks and the rules have the same author and the unseen set is small, so treat these numbers as a guide.
 
 ## Limits
 
-- The editor runs C++ only. Solutions in other languages can still be saved to GitHub.
-- The local runner is not the CSES judge. `long` has 32 bits, recursion stops somewhere between 5,000 and 20,000 levels, and `try`/`throw` and `pb_ds` do not work. CSESmith says so when it matters.
+- The editor runs C++ and Python 3. Solutions in other languages can still be saved to GitHub.
+- The local runner is not the CSES judge. CSESmith says so when it matters:
+  - **C++:** `long` has 32 bits, recursion stops somewhere between 5,000 and 20,000 levels, and `try`/`throw` and `pb_ds` do not work.
+  - **Python:** it is about 2 to 3 times slower than normal Python, has only the standard library, and has no threads. PyPy3 code also runs with CPython here; the choice counts when you submit.
+- **Analysis:**
+  - CSES has no list of all your submissions, so CSESmith opens the Results page of every problem you tried, about one a second. This happens once, and after that only for problems that changed.
+  - A failed submission from another computer is noticed when you open that problem. "Load everything again" finds all of them at once.
+  - CSES shows Finnish time. CSESmith turns it into your own time zone.
+  - It counts the Problem Set only, not contests or courses.
 - If CSES changes its pages, the selectors in `src/cses/constants.ts` need an update.
 
 ## Tests

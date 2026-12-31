@@ -3,7 +3,7 @@ import type { CatalogTask } from '../../src/cses/types';
 import { PLAIN_LONG } from '../../src/runner/constants';
 import type { FailureRecord } from '../../src/storage/types';
 import { applyFilters, type Filters } from '../../src/ui/list/filters';
-import { findWeakAreas } from '../../src/ui/list/weakAreas';
+import { findWeakAreas } from '../../src/analysis/progress';
 
 const task = (id: string, name: string, section: string, solvedBy: number, triedBy: number): CatalogTask => ({ id, name, section, solvedBy, triedBy, status: 'none' });
 const tasks = [task('1', 'Beta Sum', 'Graphs', 90, 100), task('2', 'Alpha', 'Trees', 10, 50), task('3', 'Gamma Sum', 'Graphs', 50, 60)];

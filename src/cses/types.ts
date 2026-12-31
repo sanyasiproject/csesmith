@@ -19,6 +19,12 @@ export interface CatalogTask {
   status: TaskStatus;
 }
 
+export interface ProblemList {
+  // Null when logged out.
+  accountId: string | null;
+  tasks: CatalogTask[];
+}
+
 export interface Sample {
   input: string;
   output: string;
@@ -28,6 +34,16 @@ export interface SubmissionLink {
   id: string;
   time: string;
   accepted: boolean;
+  isJudged: boolean;
+}
+
+// One page of a problem's "Results" tab.
+export interface SubmissionsPage {
+  accountId: string | null;
+  // All pages together. Null when the page does not say it.
+  total: number | null;
+  submissions: SubmissionLink[];
+  otherPages: number[];
 }
 
 export interface TaskPage {

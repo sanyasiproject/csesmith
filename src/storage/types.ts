@@ -1,13 +1,16 @@
 import type { Verdict } from '../cses/types';
 import type { BugType, Judgement } from '../engine/types';
+import type { Language, Version } from '../languages/types';
 
-export type CppStandard = 'C++11' | 'C++17' | 'C++20' | 'C++23';
+export type EditorColors = 'auto' | 'light' | 'dark' | 'ember' | 'dracula' | 'monokai' | 'nord' | 'solarized';
 
 export interface Settings {
   hideTopics: boolean;
   lockResults: boolean;
-  standard: CppStandard;
-  template: string;
+  version: Version;
+  templates: Record<Language, string>;
+  fontSize: number;
+  colors: EditorColors;
   repo: string;
   branch: string;
   folder: string;
@@ -17,7 +20,9 @@ export interface Settings {
 }
 
 export interface Draft {
-  code: string;
+  version: Version;
+  // Null means nothing was written in that language yet, so the template is shown.
+  codes: Record<Language, string | null>;
 }
 
 export interface CustomTest {
@@ -31,9 +36,14 @@ export interface Timer {
   isRunning: boolean;
 }
 
+export interface Source {
+  language: Language;
+  code: string;
+}
+
 export interface StressSetup {
-  bruteForce: string;
-  generator: string;
+  bruteForce: Source;
+  generator: Source;
 }
 
 export interface FailureRecord {
@@ -44,6 +54,19 @@ export interface FailureRecord {
   openedAt: number;
 }
 
+export interface StoredSubmission {
+  id: string;
+  submittedAt: number;
+  isAccepted: boolean;
+}
+
+// Every submission to one problem, stored under "<account>/<problem>" so two accounts never mix.
+export interface TaskHistory {
+  submissions: StoredSubmission[];
+  // False when CSES has something newer than this list.
+  isComplete: boolean;
+}
+
 export interface PushRecord {
   submissionId: string;
   url: string;
@@ -52,7 +75,7 @@ export interface PushRecord {
 export interface PendingSubmission {
   taskId: string;
   code: string;
-  standard: CppStandard;
+  version: Version;
   createdAt: number;
 }
 
@@ -65,4 +88,5 @@ export interface StoredItems {
   stress: StressSetup;
   failure: FailureRecord;
   pushed: PushRecord;
+  history: TaskHistory;
 }

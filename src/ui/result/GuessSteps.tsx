@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import type { ResultPage } from '../../cses/types';
-import { BUG_LABELS, GUESSES } from '../../engine/constants';
-import { judgeGuess } from '../../engine/judge';
+import { BUG_LABELS } from '../../engine/constants';
+import { guessesFor, judgeGuess } from '../../engine/judge';
 import { findBugs } from '../../engine/rules';
 import { firstDifference, sameOutput } from '../../engine/tokens';
 import type { BugType, FailureContext, Judgement } from '../../engine/types';
+import { languageFromCses } from '../../languages/helpers';
 import { readItem, writeItem } from '../../storage/store';
 import { messageOf, Notice, shorten, type Tone } from '../common';
 import { loadFailure } from './failedCases';
@@ -50,7 +51,7 @@ export function GuessSteps({ result, onShowDetails }: { result: ResultPage; onSh
   const [judgement, setJudgement] = useState<Judgement | null>(null);
   const [smallest] = failure?.cases ?? [];
   const isWrongAnswer = smallest?.verdict === 'wrong-answer';
-  const guesses = GUESSES[failure?.verdict ?? result.verdict] ?? [];
+  const guesses = guessesFor(failure?.verdict ?? result.verdict, languageFromCses(result.language));
   const difference = smallest && isWrongAnswer ? firstDifference(smallest.expected, smallest.actual) : null;
 
   const open = async () => {

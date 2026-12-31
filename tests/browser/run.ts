@@ -10,5 +10,13 @@ const run = (file: string): Promise<number> =>
     child.on('close', (code) => resolve(code ?? 1));
   });
 
-const codes = await Promise.all(['pages', 'coding'].map(run));
-process.exitCode = codes.some((code) => code !== 0) ? 1 : 0;
+// The longest groups go first, so both browsers finish at about the same time.
+const waiting = ['coding', 'analysis', 'languages', 'pages', 'colours'];
+
+async function work(): Promise<number> {
+  let worst = 0;
+  for (let file = waiting.shift(); file; file = waiting.shift()) worst = Math.max(worst, await run(file));
+  return worst;
+}
+
+process.exitCode = Math.max(...(await Promise.all([work(), work()])));

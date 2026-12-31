@@ -6,6 +6,13 @@ export interface FakeTest {
   actual: string;
 }
 
+export interface FakeLink {
+  id: string;
+  score: string;
+  // As CSES prints it: Finnish time.
+  time: string;
+}
+
 const page = (title: string, body: string, { loggedIn = true, tabs = '' } = {}): string => `<!DOCTYPE html><html><head><title>CSES - ${title}</title>
 <script type="application/json" id="darkmode-enabled">false</script>
 <link rel="stylesheet" type="text/css" href="/cses.css" id="styles"><link rel="stylesheet alternate" type="text/css" href="/cses-dark.css" id="styles-dark"></head>
@@ -14,12 +21,12 @@ const page = (title: string, body: string, { loggedIn = true, tabs = '' } = {}):
 <div class="skeleton"><div class="navigation"><div class="title-block"><h3><a href="/problemset/list/">CSES Problem Set</a></h3><h1>${title}</h1>
 <ul class="nav">${tabs}</ul></div></div><div class="content-wrapper">${body}</div></div></body></html>`;
 
-const sidebar = (current: string, submissions: [id: string, score: string][]): string => `<div class="nav sidebar"><h4>Introductory Problems</h4>
-<a class="current" href="/problemset/task/${current}">Sum Task<span class="task-score icon ${submissions.some(([, score]) => score === 'full') ? 'full' : submissions.length ? 'zero' : ''}"></span></a>
+const sidebar = (current: string, submissions: FakeLink[]): string => `<div class="nav sidebar"><h4>Introductory Problems</h4>
+<a class="current" href="/problemset/task/${current}">Sum Task<span class="task-score icon ${submissions.some(({ score }) => score === 'full') ? 'full' : submissions.length ? 'zero' : ''}"></span></a>
 <a href="/problemset/task/1083">Missing Number<span class="task-score icon "></span></a><hr/><h4>Your submissions</h4>
-${submissions.map(([id, score]) => `<a href="/problemset/result/${id}/">2026-12-0${id.slice(-1)} 10:00:00 <span class="task-score icon ${score}"></span></a>`).join('')}</div>`;
+${submissions.map(({ id, score, time }) => `<a href="/problemset/result/${id}/">${time} <span class="task-score icon ${score}"></span></a>`).join('')}</div>`;
 
-export const taskPage = (id: string, submissions: [string, string][] = [], loggedIn = true): string =>
+export const taskPage = (id: string, submissions: FakeLink[] = [], loggedIn = true): string =>
   page(
     'Sum Task',
     `<div class="content"><ul class="task-constraints"><li><b>Time limit:</b> 1.00 s</li><li><b>Memory limit:</b> 512 MB</li></ul>
@@ -47,7 +54,7 @@ const verdictClass: Record<string, string> = { ACCEPTED: 'ac', 'WRONG ANSWER': '
 
 const escape = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-export const resultPage = (id: string, taskId: string, verdict: string, code: string, tests: FakeTest[], submissions: [string, string][]): string => {
+export const resultPage = (id: string, taskId: string, verdict: string, code: string, tests: FakeTest[], submissions: FakeLink[]): string => {
   const file = (kind: number, test: number, label: string, value: string) => `<table class="wide"><thead><tr><th>${label}
 <span class="samp-actions"><a class="view" href="/view/${kind}/${id}${test}">view</a><a class="save" href="/save/${kind}/${id}${test}">save</a></span></th></tr></thead>
 <tbody><tr><td><samp>${escape(value.slice(0, 200))}</samp></td></tr></tbody></table>`;
@@ -75,8 +82,31 @@ export const submitPage = (id: string, loggedIn = true): string =>
 <p>Language: <select name="lang" id="lang"><option value="">?</option><option value="C">C</option><option value="C++">C++</option><option value="Python3">Python3</option></select>
 <span id="optionInput" style="display:none">Option: <select name="option" id="option" disabled></select></span></p><p><input type="submit" value="Submit"></p>
 <input type="hidden" name="type" value="course"><input type="hidden" name="target" value="problemset"></form>
-<script>var options={"C++":["C++11","C++17","C++20","C++23"]};function checkSelects(){var o=document.getElementById("option"),l=document.getElementById("lang");
-if(l.value in options){o.innerHTML="";options[l.value].forEach(function(v){var e=document.createElement("option");e.text=v;o.add(e)});o.value="C++20";document.getElementById("optionInput").style.display="";o.disabled=false}else{o.disabled=true}}
+<script>var options={"C++":["C++11","C++17","C++20","C++23"],"Python3":["CPython3","PyPy3"]};function checkSelects(){var o=document.getElementById("option"),l=document.getElementById("lang");
+if(l.value in options){o.innerHTML="";options[l.value].forEach(function(v){var e=document.createElement("option");e.text=v;o.add(e)});o.value=l.value=="C++"?"C++20":"PyPy3";document.getElementById("optionInput").style.display="";o.disabled=false}else{o.disabled=true}}
 window.addEventListener("load",function(){checkSelects();document.getElementById("lang").addEventListener("change",checkSelects)});</script></div>`,
     { loggedIn },
   );
+
+// The "Results" tab of a problem. The real one was only seen with a single page; further pages follow its links.
+export const viewPage = (taskId: string, submissions: FakeLink[], current: number, pageSize: number, loggedIn = true): string => {
+  const pages = Math.ceil(submissions.length / pageSize);
+  const link = (name: string, number: number, text: string) => `<a class="${name}"${number > 0 && number <= pages ? ` href="https://cses.fi/problemset/view/${taskId}/${number}"` : ''}>${text}</a>`;
+  const numbers = Array.from({ length: pages }, (_, index) => link(index + 1 === current ? 'current' : '', index + 1, String(index + 1))).join('');
+  const rows = submissions.slice((current - 1) * pageSize, current * pageSize).map(({ id, score, time }) => `<tr><td>${time}</td><td>C++</td><td>0.01 s</td><td>200 ch.</td>
+<td class="task-score icon ${score}"></td><td><a class="details-link" href="https://cses.fi/problemset/result/${id}/">details</a></td></tr>`);
+  const table = `<div class="pager wide">${link('prev', current - 1, '&lt;')}${numbers}${link('next', current + 1, '&gt;')}</div>
+<table class="wide"><thead><tr><th>time</th><th>lang</th><th>code time</th><th>code size</th><th>result</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  return page(
+    'Sum Task',
+    `<div class="content">${loggedIn ? `<p>Number of submissions: ${submissions.length}</p>${submissions.length ? table : ''}` : '<p>Please login to see this page.</p>'}</div>${sidebar(taskId, submissions)}`,
+    { loggedIn },
+  );
+};
+
+// Puts results into the real public list of problems.
+export const fillList = (html: string, scores: Record<string, string>): string =>
+  html
+    .replaceAll('.css?1', '.css')
+    .replace(/(<a class="account" href=")\/login(">)Login/, '$1/user/1$2tester')
+    .replace(/(\/problemset\/task\/(\d+)">.*?class="task-score icon )/g, (_, start: string, id: string) => `${start}${scores[id] ?? ''}`);

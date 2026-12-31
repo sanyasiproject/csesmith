@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { fetchResult, fetchTask } from '../../cses/api';
+import { useEffect, useState } from 'react';
+import { fetchResult, fetchTask, wait } from '../../cses/api';
 import { REQUEST_GAP_MS } from '../../cses/constants';
 import type { CatalogTask } from '../../cses/types';
 import { askBackground } from '../../github/askBackground';
 import { saveSolution } from '../../github/saveSolution';
 import { readAll, readSettings } from '../../storage/store';
-import { messageOf, Meter, Notice } from '../common';
+import { Meter, Notice } from '../common';
+import { useQueue } from '../hooks';
 
-const MAX_FAILURES_IN_A_ROW = 3;
 // GitHub allows about 80 new files a minute.
 const PUSH_GAP_MS = 1000;
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function pushLatest(task: CatalogTask): Promise<void> {
   const page = await fetchTask(task.id);
@@ -28,12 +26,7 @@ export function BulkPush({ tasks }: { tasks: CatalogTask[] }) {
   const solved = tasks.filter((task) => task.status === 'solved');
   const [waiting, setWaiting] = useState<CatalogTask[] | null>(null);
   const [repo, setRepo] = useState('');
-  const [done, setDone] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [current, setCurrent] = useState('');
-  const [failures, setFailures] = useState<string[]>([]);
-  const [isRunning, setRunning] = useState(false);
-  const isStopped = useRef(false);
+  const { isRunning, done, total, current, failures, start, stop } = useQueue(pushLatest, PUSH_GAP_MS);
 
   const refresh = async () => {
     const [pushed, settings] = await Promise.all([readAll('pushed'), readSettings()]);
@@ -42,29 +35,8 @@ export function BulkPush({ tasks }: { tasks: CatalogTask[] }) {
   };
   useEffect(() => void refresh(), [tasks]);
 
-  const start = async () => {
-    if (!waiting) return;
-    isStopped.current = false;
-    setRunning(true);
-    setDone(0);
-    setTotal(waiting.length);
-    setFailures([]);
-    let inARow = 0;
-    for (const task of waiting) {
-      if (isStopped.current || inARow >= MAX_FAILURES_IN_A_ROW) break;
-      setCurrent(task.name);
-      try {
-        await pushLatest(task);
-        inARow = 0;
-        setDone((count) => count + 1);
-      } catch (error) {
-        inARow++;
-        setFailures((list) => [...list, `${task.name}: ${messageOf(error)}`]);
-      }
-      await wait(PUSH_GAP_MS);
-    }
-    setRunning(false);
-    setCurrent('');
+  const saveAll = async () => {
+    await start(waiting ?? []);
     await refresh();
   };
 
@@ -87,7 +59,7 @@ export function BulkPush({ tasks }: { tasks: CatalogTask[] }) {
           </p>
           <p className="muted small">Keep this tab open.</p>
           <div>
-            <button onClick={() => (isStopped.current = true)}>Stop</button>
+            <button onClick={stop}>Stop</button>
           </div>
         </>
       ) : waiting.length > 0 ? (
@@ -96,7 +68,7 @@ export function BulkPush({ tasks }: { tasks: CatalogTask[] }) {
             {waiting.length} solved {waiting.length === 1 ? 'problem is' : 'problems are'} not in {repo} yet.
           </p>
           <div>
-            <button className="primary" onClick={() => void start()}>
+            <button className="primary" onClick={() => void saveAll()}>
               Save {waiting.length} to GitHub
             </button>
           </div>

@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import type { CppStandard } from '../storage/types';
+import type { Version } from '../languages/types';
 import { CHANNEL } from './constants';
 import type { CompileOutcome, ReplyMessage, RequestMessage, RunnerRequest, RunOutcome, Slot } from './types';
 
@@ -13,8 +13,8 @@ export class RunnerClient {
 
   constructor(private readonly onStatus: (text: string) => void) {}
 
-  compile(slot: Slot, code: string, standard: CppStandard): Promise<CompileOutcome> {
-    return this.send({ op: 'compile', slot, code, standard }) as Promise<CompileOutcome>;
+  compile(slot: Slot, code: string, version: Version): Promise<CompileOutcome> {
+    return this.send({ op: 'compile', slot, code, version }) as Promise<CompileOutcome>;
   }
 
   run(slot: Slot, input: string, timeLimitMs: number): Promise<RunOutcome> {

@@ -6,6 +6,8 @@
 | [YoWASP Clang](https://github.com/YoWASP/clang) | C++ compiler | ISC |
 | [LLVM, Clang, libc++](https://llvm.org) | Inside YoWASP Clang | Apache-2.0 with LLVM exceptions |
 | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Inside YoWASP Clang | Apache-2.0 with LLVM exceptions, Apache-2.0, MIT |
+| [Pyodide](https://pyodide.org) | Runs Python in the browser | MPL-2.0 |
+| [CPython](https://www.python.org) | Inside Pyodide | PSF-2.0 |
 | [browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) | Runs the compiled programs | MIT or Apache-2.0 |
 | [CodeMirror](https://codemirror.net) | Code editor | MIT |
 | [React](https://react.dev) | Interface | MIT |

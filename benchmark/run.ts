@@ -49,7 +49,9 @@ function makeRandom(seed: number): Random {
 
 function execute(command: string, args: string[], input: string, limitMs: number): Promise<Ran> {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'ignore'] });
+    // The system's own limit stops an endless program even when this script was closed.
+    const limited = `ulimit -t ${Math.ceil(limitMs / 1000) + 1}; exec "$0" "$@"`;
+    const child = spawn('/bin/sh', ['-c', limited, command, ...args], { stdio: ['pipe', 'pipe', 'ignore'] });
     const chunks: Buffer[] = [];
     let size = 0;
     let isLate = false;
@@ -106,7 +108,7 @@ async function measure(program: string, code: string, task: BenchmarkTask, bug: 
   const chosen = chooseTests(failed).flatMap((test) => cases[test.number - 1] ?? []);
   const verdict = chosen[0]?.verdict;
   if (!verdict) return { task: task.name, bug, verdict: null, judgements: {} };
-  const findings = findBugs({ verdict, cases: chosen, failedTests: failed.length, totalTests: inputs.length, code });
+  const findings = findBugs({ verdict, cases: chosen, failedTests: failed.length, totalTests: inputs.length, code, language: 'cpp' });
   const judgements = Object.fromEntries((GUESSES[verdict] ?? []).map((guess) => [guess, judgeGuess(guess, findings)]));
   return { task: task.name, bug, verdict, judgements };
 }

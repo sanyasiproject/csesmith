@@ -2,18 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { sameOutput } from '../../engine/tokens';
 import type { RunnerClient } from '../../runner/RunnerClient';
 import type { RunOutcome } from '../../runner/types';
-import { DEFAULT_STRESS } from '../../storage/constants';
+import { LANGUAGES } from '../../languages/constants';
+import { languageOf, versionFor } from '../../languages/helpers';
+import type { Language, Version } from '../../languages/types';
+import { DEFAULT_BRUTE_FORCE, DEFAULT_GENERATOR } from '../../storage/constants';
 import { readItem, writeItem } from '../../storage/store';
-import type { CppStandard } from '../../storage/types';
-import { CodeEditor } from '../CodeEditor';
+import type { Source, StressSetup } from '../../storage/types';
+import { CodeEditor, type EditorLook } from '../CodeEditor';
 import { messageOf, Notice, shorten } from '../common';
-import { useDelayedSave, type Theme } from '../hooks';
+import { useDelayedSave } from '../hooks';
 
 interface StressTabProps {
   taskId: string;
   code: string;
-  standard: CppStandard;
-  theme: Theme;
+  version: Version;
+  look: EditorLook;
   runner: RunnerClient;
   timeLimitMs: number;
   onAddTest: (input: string, expected: string) => void;
@@ -26,10 +29,42 @@ interface Mismatch {
   mine: RunOutcome;
 }
 
+interface SourceBoxProps {
+  title: string;
+  source: Source;
+  starts: Record<Language, string>;
+  look: EditorLook;
+  onChange: (source: Source) => void;
+}
+
 const ROUNDS = 200;
 
-export function StressTab({ taskId, code, standard, theme, runner, timeLimitMs, onAddTest }: StressTabProps) {
-  const [setup, setSetup] = useState(DEFAULT_STRESS);
+const SourceBox = ({ title, source, starts, look, onChange }: SourceBoxProps) => {
+  const { language, code } = source;
+  // Text that was never edited is swapped for the same example in the new language.
+  const changeLanguage = (next: Language) => onChange({ language: next, code: code === starts[language] ? starts[next] : code });
+  return (
+    <div className="field">
+      <div className="row">
+        <h3 className="grow">{title}</h3>
+        <select aria-label={`${title}: language`} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>
+          {(Object.keys(LANGUAGES) as Language[]).map((name) => (
+            <option key={name} value={name}>
+              {LANGUAGES[name].name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <CodeEditor key={language} className="boxed" label={title} language={language} look={look} value={code} onChange={(next) => onChange({ language, code: next })} />
+    </div>
+  );
+};
+
+export function StressTab({ taskId, code, version, look, runner, timeLimitMs, onAddTest }: StressTabProps) {
+  const [setup, setSetup] = useState<StressSetup>(() => {
+    const language = languageOf(version);
+    return { bruteForce: { language, code: DEFAULT_BRUTE_FORCE[language] }, generator: { language, code: DEFAULT_GENERATOR[language] } };
+  });
   const [round, setRound] = useState(0);
   const [isRunning, setRunning] = useState(false);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
@@ -49,11 +84,11 @@ export function StressTab({ taskId, code, standard, theme, runner, timeLimitMs, 
     const programs = [
       ['generator', setup.generator, 'The test generator'],
       ['brute', setup.bruteForce, 'The slow solution'],
-      ['solution', code, 'Your code'],
+      ['solution', { language: languageOf(version), code }, 'Your code'],
     ] as const;
     for (const [slot, source, name] of programs) {
-      const { isOk, message: problem } = await runner.compile(slot, source, standard);
-      if (!isOk) throw new Error(`${name} does not compile.\n${problem}`);
+      const { isOk, message: problem } = await runner.compile(slot, source.code, versionFor(source.language, version));
+      if (!isOk) throw new Error(`${name} has an error.\n${problem}`);
     }
   };
 
@@ -91,14 +126,8 @@ export function StressTab({ taskId, code, standard, theme, runner, timeLimitMs, 
   return (
     <div className="stack">
       <p className="muted">Runs your code and a simple slow solution on random tests, and stops at the first difference.</p>
-      <div className="field">
-        <span>Slow solution you trust</span>
-        <CodeEditor className="boxed" label="Slow solution" theme={theme} value={setup.bruteForce} onChange={(bruteForce) => change({ bruteForce })} />
-      </div>
-      <div className="field">
-        <span>Random test generator</span>
-        <CodeEditor className="boxed" label="Random test generator" theme={theme} value={setup.generator} onChange={(generator) => change({ generator })} />
-      </div>
+      <SourceBox title="Slow solution" source={setup.bruteForce} starts={DEFAULT_BRUTE_FORCE} look={look} onChange={(bruteForce) => change({ bruteForce })} />
+      <SourceBox title="Random test generator" source={setup.generator} starts={DEFAULT_GENERATOR} look={look} onChange={(generator) => change({ generator })} />
       <div className="row">
         {isRunning ? (
           <button onClick={() => (isStopped.current = true)}>Stop</button>
@@ -107,7 +136,7 @@ export function StressTab({ taskId, code, standard, theme, runner, timeLimitMs, 
             Start stress test
           </button>
         )}
-        {isRunning && <span className="muted">{round ? `Test ${round} of ${ROUNDS}` : 'Compiling three programs…'}</span>}
+        {isRunning && <span className="muted">{round ? `Test ${round} of ${ROUNDS}` : 'Preparing three programs…'}</span>}
       </div>
       {message && (
         <Notice tone={message.tone}>

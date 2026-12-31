@@ -93,8 +93,8 @@ const scenarios: Scenario[] = [
     assert.deepEqual([saved['failure:101'].firstGuess, saved['failure:101'].judgement], ['off-by-one', 'no-match']);
     await page.getByRole('button', { name: 'Show all test details' }).click();
     await until('details are visible', () => page.locator('#details').isVisible());
-    const list = await open('/problemset/');
-    await see(list, 'Your first guess was right in 0 of 1.');
+    const analysis = await open('/problemset/#analysis');
+    await see(analysis, 'Your first guess was right in 0 of 1.');
   }],
   ['guess: slow and crashed submissions', async ({ site, open }) => {
     site.submissions = [

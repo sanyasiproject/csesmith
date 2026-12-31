@@ -1,5 +1,11 @@
-import { LOOK_ALIKES } from './constants';
+import type { Verdict } from '../cses/types';
+import type { Language } from '../languages/types';
+import { GUESSES, LOOK_ALIKES } from './constants';
 import type { BugType, Finding, Judgement } from './types';
+
+// Whole numbers in Python have no limit, so overflow is not a possible bug there.
+export const guessesFor = (verdict: Verdict, language: Language | null): BugType[] =>
+  (GUESSES[verdict] ?? []).filter((type) => !(language === 'python' && type === 'overflow'));
 
 // Compares the user's guess with the evidence. It never says which bug it found.
 export function judgeGuess(guess: BugType, findings: Finding[]): Judgement {

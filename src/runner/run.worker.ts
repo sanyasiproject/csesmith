@@ -1,26 +1,11 @@
 import { ConsoleStdout, File, OpenFile, WASI, WASIProcExit } from '@bjorn3/browser_wasi_shim';
-import { MAX_OUTPUT_BYTES } from './constants';
-import type { RunJob, RunOutcome } from './types';
+import { OutputCollector } from './OutputCollector';
+import type { RunJob, RunOutcome, WorkerReply } from './types';
 
 type Start = () => Promise<void>;
 type WasiInstance = Parameters<WASI['start']>[0];
 
 const { promising } = WebAssembly as unknown as { promising?: (start: unknown) => Start };
-
-function collector(): { file: ConsoleStdout; text: () => string } {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const file = new ConsoleStdout((bytes) => {
-    if (size < MAX_OUTPUT_BYTES) chunks.push(bytes.slice());
-    size += bytes.length;
-  });
-  const text = () => {
-    const decoder = new TextDecoder();
-    const value = chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join('');
-    return size > MAX_OUTPUT_BYTES ? `${value}\n… output cut here because it is too long` : value;
-  };
-  return { file, text };
-}
 
 function explainCrash(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
@@ -31,10 +16,10 @@ function explainCrash(error: unknown): string {
   return message;
 }
 
-async function execute({ program, input }: RunJob): Promise<RunOutcome> {
-  const output = collector();
-  const errors = collector();
-  const wasi = new WASI([], [], [new OpenFile(new File(new TextEncoder().encode(input))), output.file, errors.file]);
+async function execute({ program, input }: RunJob): Promise<WorkerReply<RunOutcome>> {
+  const output = new OutputCollector();
+  const errors = new OutputCollector();
+  const wasi = new WASI([], [], [new OpenFile(new File(new TextEncoder().encode(input))), new ConsoleStdout((bytes) => output.add(bytes)), new ConsoleStdout((bytes) => errors.add(bytes))]);
   const instance = await WebAssembly.instantiate(program, { wasi_snapshot_preview1: wasi.wasiImport });
   const started = performance.now();
   let message = '';
@@ -52,7 +37,7 @@ async function execute({ program, input }: RunJob): Promise<RunOutcome> {
     else if (error.code !== 0) message = `The program ended with exit code ${error.code}.`;
   }
   const timeMs = Math.round(performance.now() - started);
-  return { status: message ? 'crash' : 'ok', output: output.text(), errorOutput: errors.text(), message, timeMs };
+  return { status: message ? 'crash' : 'ok', output: output.text(), errorOutput: errors.text(), message, timeMs, isBroken: false };
 }
 
 self.onmessage = async ({ data }: MessageEvent<RunJob>) => self.postMessage(await execute(data));
