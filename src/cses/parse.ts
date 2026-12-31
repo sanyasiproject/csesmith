@@ -1,0 +1,153 @@
+import { SELECTORS } from './constants';
+import type { CatalogTask, ResultPage, Sample, SubmissionLink, TaskPage, TaskStatus, TestResult, Verdict } from './types';
+
+const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\u00a0/g, ' ').trim();
+
+const idFrom = (href: string | null | undefined, kind: 'task' | 'result'): string | null =>
+  new RegExp(`/problemset/${kind}/(\\d+)`).exec(href ?? '')?.[1] ?? null;
+
+export function isLoggedIn(doc: Document): boolean {
+  const href = doc.querySelector(SELECTORS.account)?.getAttribute('href') ?? '';
+  return href !== '' && !/\/login\/?$/.test(href);
+}
+
+export function parseStatus(el: Element | null | undefined, loggedIn: boolean): TaskStatus {
+  if (!loggedIn || !el) return 'unknown';
+  if (el.classList.contains('full')) return 'solved';
+  if (['zero', 'partial', 'compile-err'].some((name) => el.classList.contains(name))) return 'attempted';
+  return 'none';
+}
+
+export function parseVerdict(raw: string): Verdict {
+  const value = raw.toUpperCase();
+  if (value.includes('ACCEPTED')) return 'accepted';
+  if (value.includes('WRONG ANSWER') || value.includes('OUTPUT LIMIT')) return 'wrong-answer';
+  if (value.includes('TIME LIMIT')) return 'time-limit';
+  if (value.includes('MEMORY LIMIT')) return 'memory-limit';
+  if (value.includes('RUNTIME ERROR')) return 'runtime-error';
+  if (value.includes('COMPILE ERROR') || value.includes('COMPILATION ERROR')) return 'compile-error';
+  if (/PENDING|TESTING|COMPILING|QUEUE/.test(value)) return 'pending';
+  return 'unknown';
+}
+
+export function parseCatalog(doc: Document): CatalogTask[] {
+  const loggedIn = isLoggedIn(doc);
+  return Array.from(doc.querySelectorAll(SELECTORS.listSections)).flatMap((heading) => {
+    const list = heading.nextElementSibling;
+    if (!list?.matches(SELECTORS.taskList)) return [];
+    return Array.from(list.querySelectorAll('li.task')).flatMap((item) => {
+      const link = item.querySelector('a');
+      const id = idFrom(link?.getAttribute('href'), 'task');
+      if (!id) return [];
+      const counts = /(\d+)\s*\/\s*(\d+)/.exec(text(item.querySelector('.detail')));
+      return [
+        {
+          id,
+          name: text(link),
+          section: text(heading),
+          solvedBy: counts ? Number(counts[1]) : null,
+          triedBy: counts ? Number(counts[2]) : null,
+          status: parseStatus(item.querySelector('.task-score'), loggedIn),
+        },
+      ];
+    });
+  });
+}
+
+function parseSamples(statement: Element | null): Sample[] {
+  const samples: Sample[] = [];
+  let input: string | null = null;
+  statement?.querySelectorAll('pre').forEach((pre) => {
+    const label = text(pre.previousElementSibling).toLowerCase();
+    if (label.startsWith('input')) input = pre.textContent ?? '';
+    else if (label.startsWith('output') && input !== null) {
+      samples.push({ input, output: pre.textContent ?? '' });
+      input = null;
+    }
+  });
+  return samples;
+}
+
+export function parseSubmissions(doc: Document): SubmissionLink[] {
+  const links = Array.from(doc.querySelectorAll(`${SELECTORS.sidebar} a[href*="/problemset/result/"]`));
+  return links.flatMap((link) => {
+    const id = idFrom(link.getAttribute('href'), 'result');
+    return id ? [{ id, time: text(link), accepted: !!link.querySelector('.task-score.full') }] : [];
+  });
+}
+
+export function parseTask(doc: Document, path: string): TaskPage | null {
+  const id = idFrom(path, 'task');
+  const name = text(doc.querySelector(SELECTORS.title));
+  if (!id || !name) return null;
+  const statement = doc.querySelector(SELECTORS.statement);
+  const limit = Array.from(doc.querySelectorAll(SELECTORS.constraints)).map(text).find((line) => /time limit/i.test(line));
+  return {
+    id,
+    name,
+    section: text(doc.querySelector(`${SELECTORS.sidebar} h4`)),
+    timeLimitSec: Number(/[\d.]+/.exec(limit ?? '')?.[0] ?? 1),
+    statement: text(statement),
+    samples: parseSamples(statement),
+    submissions: parseSubmissions(doc),
+    status: parseStatus(doc.querySelector(`${SELECTORS.sidebar} a.current .task-score`), isLoggedIn(doc)),
+  };
+}
+
+function summaryValue(doc: Document, label: string): Element | null {
+  const row = Array.from(doc.querySelectorAll(SELECTORS.summaryRows)).find((item) =>
+    text(item.children[0]).toLowerCase().startsWith(label),
+  );
+  return row?.children[1] ?? null;
+}
+
+// The three files of a test always come in this order: input, correct output, user output.
+function parseTest(heading: Element, verdicts: Map<number, Verdict>): TestResult {
+  const number = Number(/\d+/.exec(heading.id)?.[0] ?? 0);
+  const urls: string[] = [];
+  let verdict = verdicts.get(number) ?? 'unknown';
+  let inputPreview: string | null = null;
+  for (let node = heading.nextElementSibling; node && node.tagName !== 'H4'; node = node.nextElementSibling) {
+    if (verdict === 'unknown' && /verdict/i.test(text(node))) verdict = parseVerdict(text(node));
+    node.querySelectorAll('a[href*="/save/"], a[href*="/view/"]').forEach((link) => {
+      const url = (link.getAttribute('href') ?? '').replace('/view/', '/save/');
+      if (!/\/save\/\d+\//.test(url) || urls.includes(url)) return;
+      urls.push(url);
+    });
+    inputPreview ??= node.querySelector('samp, pre')?.textContent ?? null;
+  }
+  const [inputUrl = null, expectedUrl = null, actualUrl = null] = urls;
+  return { number, verdict, inputPreview: inputPreview ?? '', inputUrl, expectedUrl, actualUrl };
+}
+
+function parseTestVerdicts(doc: Document): Map<number, Verdict> {
+  const verdicts = new Map<number, Verdict>();
+  doc.querySelectorAll('.content table tr').forEach((row) => {
+    const number = /^#(\d+)$/.exec(text(row.children[0]))?.[1];
+    const cell = row.querySelector('.verdict') ?? row.children[1];
+    if (number && cell) verdicts.set(Number(number), parseVerdict(text(cell)));
+  });
+  return verdicts;
+}
+
+export function parseResult(doc: Document, path: string): ResultPage | null {
+  const submissionId = idFrom(path, 'result');
+  if (!submissionId) return null;
+  const taskCell = summaryValue(doc, 'task');
+  const taskLink = taskCell?.querySelector('a') ?? doc.querySelector(`${SELECTORS.sidebar} a.current`);
+  const verdicts = parseTestVerdicts(doc);
+  const status = text(summaryValue(doc, 'status'));
+  const result = parseVerdict(text(summaryValue(doc, 'result')));
+  const summary = result === 'unknown' ? parseVerdict(status) : result;
+  const code = doc.querySelector(SELECTORS.code)?.textContent ?? '';
+  return {
+    submissionId,
+    taskId: idFrom(taskLink?.getAttribute('href'), 'task'),
+    taskName: text(taskCell) || text(doc.querySelector(SELECTORS.title)),
+    section: text(doc.querySelector(`${SELECTORS.sidebar} h4`)),
+    language: text(summaryValue(doc, 'language')),
+    verdict: summary,
+    code: code.replace(/\r\n/g, '\n').replace(/^\n/, ''),
+    tests: Array.from(doc.querySelectorAll(SELECTORS.testHeading)).map((heading) => parseTest(heading, verdicts)),
+  };
+}

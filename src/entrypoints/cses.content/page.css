@@ -1,0 +1,13 @@
+/* Small changes to the CSES page itself. */
+html.csesmith-docked body { padding-right: var(--csesmith-width, 50vw); }
+html.csesmith-docked .nav.sidebar { display: none; }
+html.csesmith-locked .content .closeable:has(h4[id^='test']) { display: none; }
+html.csesmith-list:not(.csesmith-original) .content > :not(csesmith-list) { display: none; }
+html.csesmith-list .skeleton, html.csesmith-list .header > div { max-width: 1100px; }
+html.csesmith-list body .content { max-width: none; }
+html.csesmith-hide-topics .nav.sidebar > h4:first-child,
+html.csesmith-hide-topics .nav.sidebar > h4:first-child ~ a[href*='/task/'] { display: none; }
+
+@media (max-width: 900px) {
+  html.csesmith-docked body { padding-right: 0; padding-bottom: 65vh; }
+}

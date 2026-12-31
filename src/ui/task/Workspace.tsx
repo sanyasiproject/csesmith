@@ -1,0 +1,236 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CSES_ORIGIN, MAX_CODE_BYTES } from '../../cses/constants';
+import type { TaskPage } from '../../cses/types';
+import { sameOutput } from '../../engine/tokens';
+import { askBackground } from '../../github/askBackground';
+import { PLAIN_LONG, PLAIN_LONG_NOTE } from '../../runner/constants';
+import { RunnerClient } from '../../runner/RunnerClient';
+import { STANDARDS } from '../../storage/constants';
+import { readItem, readSettings, removeItem, writeItem, writePending } from '../../storage/store';
+import type { CppStandard } from '../../storage/types';
+import { CodeEditor } from '../CodeEditor';
+import { formatTime, Icon, messageOf, Notice, type Tone } from '../common';
+import { useDelayedSave, usePageTheme, useStar } from '../hooks';
+import { CompareTab } from './CompareTab';
+import { StressTab } from './StressTab';
+import { TestsTab } from './TestsTab';
+import type { TestCard, TestOutcome } from './types';
+import { useDock } from './useDock';
+import { useTimer } from './useTimer';
+
+const TABS = { tests: 'Tests', stress: 'Stress test', compare: 'Compare' } as const;
+type TabId = keyof typeof TABS;
+
+const MIN_LOCAL_LIMIT_MS = 5000;
+
+interface Message {
+  tone: Tone;
+  text: string;
+}
+
+export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: boolean }) {
+  const theme = usePageTheme();
+  const dock = useDock();
+  const { timer, start, pause, reset } = useTimer(task.id);
+  const [isStarred, toggleStar] = useStar(task.id);
+  const [template, setTemplate] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [standard, setStandard] = useState<CppStandard>('C++20');
+  const [ownTests, setOwnTests] = useState<TestCard[]>([]);
+  const [outcomes, setOutcomes] = useState(new Map<string, TestOutcome>());
+  const [tab, setTab] = useState<TabId>('tests');
+  const [isBusy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [message, setMessage] = useState<Message | null>(null);
+  const compiled = useRef('');
+  const runner = useMemo(() => new RunnerClient(setStatus), []);
+  const timeLimitMs = Math.max(MIN_LOCAL_LIMIT_MS, task.timeLimitSec * 4000);
+
+  const saveDraft = useCallback(() => {
+    const isUnchanged = code === template || code.trim() === '';
+    void (isUnchanged ? removeItem('draft', task.id) : writeItem('draft', task.id, { code })).catch(() =>
+      setMessage({ tone: 'bad', text: 'Your code could not be saved in this browser. Copy it somewhere safe.' }),
+    );
+  }, [code, template, task.id]);
+  const draftSave = useDelayedSave(saveDraft, 300);
+  const testSave = useDelayedSave(() => {
+    const kept = ownTests.map(({ id, input, expected }) => ({ id, input, expected }));
+    void (kept.length ? writeItem('tests', task.id, kept) : removeItem('tests', task.id));
+  }, 300);
+
+  useEffect(() => {
+    void Promise.all([readSettings(), readItem('draft', task.id), readItem('tests', task.id)]).then(([settings, draft, saved]) => {
+      setTemplate(settings.template);
+      setStandard(settings.standard);
+      setCode(draft?.code ?? settings.template);
+      setOwnTests((saved ?? []).map((test) => ({ ...test, title: '', isSample: false })));
+    });
+    return () => runner.close();
+  }, [task.id, runner]);
+
+  const tests: TestCard[] = [
+    ...task.samples.map((sample, index) => ({ id: `sample-${index}`, title: `Example ${index + 1}`, input: sample.input, expected: sample.output, isSample: true })),
+    ...ownTests.map((test, index) => ({ ...test, title: `My test ${index + 1}` })),
+  ];
+
+  const changeCode = (next: string) => {
+    if (next === code) return;
+    setCode(next);
+    draftSave.schedule();
+    if (timer.seconds === 0 && !timer.isRunning && task.status !== 'solved') start();
+  };
+
+  const changeTests = (next: TestCard[]) => {
+    setOwnTests(next);
+    testSave.schedule();
+  };
+
+  const addTest = (input = '', expected = '') => {
+    changeTests([...ownTests, { id: crypto.randomUUID(), title: '', input, expected, isSample: false }]);
+    setTab('tests');
+  };
+
+  const compile = async (): Promise<boolean> => {
+    const key = `${standard}\n${code}`;
+    if (compiled.current === key) return true;
+    const result = await runner.compile('main', code, standard);
+    compiled.current = result.isOk ? key : '';
+    if (!result.isOk) setMessage({ tone: 'bad', text: `Your code does not compile.\n${result.message}` });
+    return result.isOk;
+  };
+
+  const run = async (chosen: TestCard[]) => {
+    if (isBusy) return;
+    setBusy(true);
+    setMessage(null);
+    setTab('tests');
+    setStatus('Starting…');
+    setOutcomes((current) => new Map([...current].filter(([id]) => !chosen.some((test) => test.id === id))));
+    try {
+      if (!(await compile())) return;
+      if (PLAIN_LONG.test(code)) setMessage({ tone: 'warn', text: PLAIN_LONG_NOTE });
+      for (const test of chosen) {
+        setStatus(`Running ${test.title.toLowerCase()}…`);
+        const result = await runner.run('main', test.input, timeLimitMs);
+        const isRight = test.expected.trim() ? result.status === 'ok' && sameOutput(test.expected, result.output) : null;
+        setOutcomes((current) => new Map(current).set(test.id, { ...result, isRight }));
+      }
+    } catch (error) {
+      setMessage({ tone: 'bad', text: messageOf(error) });
+    } finally {
+      setBusy(false);
+      setStatus('');
+    }
+  };
+
+  const submit = async () => {
+    const problem = !isLoggedIn
+      ? 'Log in to CSES first, then submit.'
+      : !code.trim()
+        ? 'There is no code to submit.'
+        : new Blob([code]).size > MAX_CODE_BYTES
+          ? 'CSES accepts at most 128 KB of code.'
+          : null;
+    if (problem) return setMessage({ tone: 'warn', text: problem });
+    draftSave.flush();
+    await writePending({ taskId: task.id, code, standard, createdAt: Date.now() });
+    location.assign(`${CSES_ORIGIN}/problemset/submit/${task.id}/`);
+  };
+
+  const useTemplate = () => {
+    if (template === null || !window.confirm('Replace the code in the editor with your template?')) return;
+    changeCode(template);
+  };
+
+  if (!dock.isOpen) {
+    return (
+      <div className="smith" data-theme={theme}>
+        <button className="primary reopen" onClick={dock.open}>
+          Open CSESmith
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="smith dock" data-theme={theme}>
+      <div className="grip" {...dock.grip} />
+      <div className="bar row">
+        <span className="brand">CSESmith</span>
+        <button className="plain" onClick={timer.isRunning ? pause : start} aria-label={timer.isRunning ? 'Pause timer' : 'Start timer'} title={timer.isRunning ? 'Pause timer' : 'Start timer'}>
+          <Icon name={timer.isRunning ? 'pause' : 'play'} />
+          <span className="clock">{formatTime(timer.seconds)}</span>
+        </button>
+        {timer.seconds > 0 && (
+          <button className="icon plain" onClick={reset} aria-label="Reset timer" title="Reset timer">
+            <Icon name="reset" />
+          </button>
+        )}
+        <span className="grow" />
+        <button className={`icon plain ${isStarred ? 'on' : ''}`} onClick={toggleStar} aria-pressed={isStarred} aria-label="Star this problem" title="Star this problem">
+          <Icon name="star" isFilled={isStarred} />
+        </button>
+        <button className="icon plain" onClick={() => void askBackground({ type: 'open-settings' })} aria-label="Settings" title="Settings">
+          <Icon name="settings" />
+        </button>
+        <button className="icon plain" onClick={dock.close} aria-label="Hide CSESmith" title="Hide CSESmith">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="dock-body">
+        {template !== null && <CodeEditor className="main" label="Your code" theme={theme} value={code} onChange={changeCode} onRun={() => void run(tests)} />}
+        <div className="bar row" style={{ borderTop: '1px solid var(--line)', borderBottom: 0 }}>
+          <button className="primary" onClick={() => void run(tests)} disabled={isBusy || tests.length === 0} title="Ctrl or Cmd + Enter">
+            <Icon name="play" isFilled /> Run all tests
+          </button>
+          <button onClick={() => void submit()}>Submit to CSES</button>
+          <span className="grow" />
+          <button className="plain" onClick={useTemplate}>
+            Use template
+          </button>
+          <select aria-label="C++ version" value={standard} onChange={(event) => setStandard(event.target.value as CppStandard)}>
+            {STANDARDS.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="lower">
+          <div className="tabs" role="tablist">
+            {(Object.keys(TABS) as TabId[]).map((id) => (
+              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                {TABS[id]}
+              </button>
+            ))}
+          </div>
+          <div className="tab-body" role="tabpanel" aria-label={TABS[tab]}>
+            {(status || message) && (
+              <div style={{ marginBottom: 12 }}>
+                {status ? (
+                  <Notice>{status}</Notice>
+                ) : (
+                  <Notice tone={message?.tone}>
+                    <span style={{ whiteSpace: 'pre-wrap' }}>{message?.text}</span>
+                  </Notice>
+                )}
+              </div>
+            )}
+            {tab === 'tests' && (
+              <TestsTab
+                tests={tests}
+                outcomes={outcomes}
+                isBusy={isBusy}
+                onRun={(test) => void run([test])}
+                onAdd={() => addTest()}
+                onChange={(test) => changeTests(ownTests.map((own) => (own.id === test.id ? test : own)))}
+                onDelete={(id) => changeTests(ownTests.filter((own) => own.id !== id))}
+              />
+            )}
+            {tab === 'stress' && <StressTab taskId={task.id} code={code} standard={standard} theme={theme} runner={runner} timeLimitMs={timeLimitMs} onAddTest={addTest} />}
+            {tab === 'compare' && <CompareTab editorCode={code} submissions={task.submissions} />}
+            {tab !== 'compare' && <p className="muted small" style={{ marginTop: 16 }}>Code runs inside your browser. Speed and compiler differ a little from CSES, so CSES has the final word.</p>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

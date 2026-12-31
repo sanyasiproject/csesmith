@@ -1,0 +1,7 @@
+node_modules
+.output
+.wxt
+public/vendor
+tests/browser/.out
+*.zip
+.DS_Store

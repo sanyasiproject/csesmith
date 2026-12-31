@@ -1,0 +1,45 @@
+{
+  "name": "csesmith",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Practice workspace for the CSES Problem Set: write, test, debug and save your solutions.",
+  "license": "MIT",
+  "scripts": {
+    "compiler": "node scripts/copy-compiler.mjs",
+    "dev": "npm run compiler && wxt",
+    "build": "npm run compiler && wxt build",
+    "build:edge": "npm run compiler && wxt build -b edge",
+    "build:firefox": "npm run compiler && wxt build -b firefox",
+    "zip": "npm run compiler && wxt zip",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "tsx tests/browser/run.ts",
+    "accuracy": "tsx benchmark/run.ts"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@codemirror/view": "^6.44.5",
+    "@yowasp/clang": "^22.0.0-git20695-13",
+    "codemirror": "^6.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}
