@@ -1,5 +1,5 @@
 import { CSES_ORIGIN, LIST_URL, REQUEST_GAP_MS } from './constants';
-import { parseList, parseResult, parseStudyPages, parseSubmissionsPage, parseTask } from './parse';
+import { parseList, parseResult, parseStudyPages, parseSubmissionsPage, parseTask, withoutScripts } from './parse';
 import type { ProblemList, ResultPage, StudyPages, SubmissionLink, SubmissionsPage, TaskPage } from './types';
 
 export const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -10,7 +10,7 @@ async function load(url: string): Promise<string> {
   return response.text();
 }
 
-const toDocument = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
+const toDocument = (html: string): Document => new DOMParser().parseFromString(withoutScripts(html), 'text/html');
 
 export const fetchList = async (): Promise<ProblemList> => parseList(toDocument(await load(LIST_URL)));
 
