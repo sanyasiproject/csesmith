@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { countProgress, topicProgress } from '../../analysis/progress';
 import type { TopicProgress } from '../../analysis/types';
 import type { CatalogTask, TaskStatus } from '../../cses/types';
+import { askBackground } from '../../github/askBackground';
 import { readAll, removeItem, writeItem } from '../../storage/store';
 import type { Timer } from '../../storage/types';
 import { countOf, formatTime, Icon, Mark, Notice, Split } from '../common';
 import { BulkPush } from './BulkPush';
+import { PdfCard } from './PdfCard';
 import { applyFilters, SORT_LABELS, START_FILTERS, STATUS_HINTS, STATUS_LABELS, STATUS_MARKS, writeAddress, type Filters, type SortOrder, type StatusFilter } from './filters';
 
 const STATUS_TEXT: Record<TaskStatus, string> = { solved: 'Solved', attempted: 'Tried, not solved', none: 'Not tried', unknown: 'Not known' };
@@ -18,6 +20,8 @@ interface Props {
   streak: number;
   onChange: (filters: Filters) => void;
 }
+
+const openTopicPdf = (section: string) => void askBackground({ type: 'open-pdf', scope: { kind: 'topic', value: section } });
 
 const Overview = ({ tasks, isLoggedIn, streak }: { tasks: CatalogTask[]; isLoggedIn: boolean; streak: number }) => {
   const { solved, tried, total } = countProgress(tasks);
@@ -58,6 +62,7 @@ const Overview = ({ tasks, isLoggedIn, streak }: { tasks: CatalogTask[]; isLogge
         </span>
         <Icon name="chevron" />
       </a>
+      {solved > 0 && <PdfCard solved={solved} />}
     </section>
   );
 };
@@ -218,7 +223,21 @@ export function ProblemsTab({ tasks, isLoggedIn, hideTopics, filters, streak, on
                       <th colSpan={5} scope="rowgroup">
                         <div className="row spread">
                           <h3>{topic.section}</h3>
-                          <span className="muted">{isLoggedIn ? `${topic.solved} of ${topic.total} solved` : countOf(topic.total, 'problem')}</span>
+                          <span className="row">
+                            {isLoggedIn ? (
+                              <span className="muted">
+                                {topic.solved} of {topic.total}
+                                <span className="wide-only"> solved</span>
+                              </span>
+                            ) : (
+                              <span className="muted">{countOf(topic.total, 'problem')}</span>
+                            )}
+                            {isLoggedIn && topic.solved > 0 && (
+                              <button className="chip" aria-label={`${topic.section}: PDF of the solved problems`} title="Questions and solutions of this topic as PDF" onClick={() => openTopicPdf(topic.section)}>
+                                <Icon name="download" /> PDF
+                              </button>
+                            )}
+                          </span>
                         </div>
                       </th>
                     </tr>

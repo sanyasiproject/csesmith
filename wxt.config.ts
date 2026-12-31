@@ -13,7 +13,7 @@ export default defineConfig({
     host_permissions: ['https://cses.fi/*', 'https://api.github.com/*'],
     action: { default_title: 'CSESmith settings' },
     content_security_policy: {
-      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://api.github.com",
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://api.github.com https://cses.fi",
     },
     web_accessible_resources: [{ resources: ['runner.html'], matches: ['https://cses.fi/*'] }],
     ...(browser === 'firefox' && {

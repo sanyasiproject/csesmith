@@ -11,7 +11,7 @@ const run = (file: string): Promise<number> =>
   });
 
 // The longest groups go first, so both browsers finish at about the same time.
-const waiting = ['coding', 'analysis', 'languages', 'pages', 'question', 'templates', 'colours'];
+const waiting = ['coding', 'analysis', 'languages', 'pages', 'question', 'pdf', 'templates', 'colours'];
 
 async function work(): Promise<number> {
   let worst = 0;

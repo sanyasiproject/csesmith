@@ -57,6 +57,15 @@ export interface TaskPage {
   status: TaskStatus;
 }
 
+export interface StudyPages {
+  accountId: string | null;
+  limits: string[];
+  question: Element | null;
+  // Empty for problems without an analysis.
+  analysis: Element | null;
+  submissions: SubmissionLink[];
+}
+
 export interface TestResult {
   number: number;
   verdict: Verdict;

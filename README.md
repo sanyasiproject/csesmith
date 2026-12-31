@@ -15,6 +15,7 @@ A free browser extension that turns the [CSES Problem Set](https://cses.fi/probl
 - **Stress test.** Runs your code against a slow solution on random tests, and stops at the first difference. The slow solution can be in the other language.
 - **Compare two codes** line by line, for example your last failed try with the accepted one.
 - **Save to GitHub** in the folder and with the file name you choose. Each file starts with a link to the problem. Old accepted solutions can be saved in one go.
+- **Questions and solutions as PDF.** One solved problem, the solved problems of one topic, or all of them as a book: a cover, a table of contents by topic, with numbered problems, links and page numbers, then each question with every solution and explanation of the CSES Analysis page. Where CSES has no analysis, your latest accepted code is used.
 - **Search, sort and star** problems, and see your time per problem. The filters stay in the address, so Back and reload keep them.
 - **Your own templates:** up to 100 for each language, added with a **+** button. Type a template's shortcut in the editor and press `Tab` to insert its code.
 - **Hide topic names**, because they often give away the solution.
@@ -53,6 +54,7 @@ For Firefox, run `npm run build:firefox`, open `about:debugging#/runtime/this-fi
 | Runner page | A hidden extension page that compiles C++ with Clang and runs Python with Pyodide (both WebAssembly). Programs run in a worker, so an endless loop can be stopped, and they cannot reach the network or your GitHub token |
 | Rule engine | Looks at the failed tests and judges a guess with fixed rules |
 | Analysis | Reads the times of your submissions once from CSES, keeps them in your browser, and works out days, streaks and topics from them |
+| PDF page | Loads the questions and analyses you may see, one problem at a time, keeps only harmless HTML, draws the formulas and counts the pages. Chrome's print window saves the file |
 | Background worker | The only part that reads the GitHub token and talks to GitHub |
 
 The first C++ run takes about 15 to 40 seconds while the C++ library is prepared, once for each C++ version. Later runs take a second or two. Python needs a second or two to start.
@@ -83,6 +85,11 @@ The planted bugs are in C++ only; the Python rules have unit tests but were not 
   - A failed submission from another computer is noticed when you open that problem. "Load everything again" finds all of them at once.
   - CSES shows Finnish time. CSESmith turns it into your own time zone.
   - It counts the Problem Set only, not contests or courses.
+- **PDF:**
+  - It covers solved problems only, because CSES shows the analysis only after you solved a problem.
+  - A topic has the same colour in every PDF. Questions are always blue and solutions always green.
+  - The first PDF of all problems takes about a second for each problem. Later ones use what this browser kept, for 30 days.
+  - Questions and analyses belong to CSES (CC BY-NC-SA 4.0): keep the credit, and do not sell them.
 - If CSES changes its pages, the selectors in `src/cses/constants.ts` need an update.
 
 ## Tests
