@@ -7,6 +7,8 @@ export type EditorColors = 'auto' | 'light' | 'dark' | 'ember' | 'dracula' | 'mo
 export interface Settings {
   hideTopics: boolean;
   lockResults: boolean;
+  // False: a question opens alone, and the editor waits for its button.
+  openEditor: boolean;
   version: Version;
   templates: Record<Language, string>;
   fontSize: number;

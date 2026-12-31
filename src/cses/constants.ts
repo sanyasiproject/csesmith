@@ -8,6 +8,7 @@ export const SELECTORS = {
   darkFlag: '#darkmode-enabled',
   content: '.content-wrapper > .content',
   title: '.title-block h1',
+  tabs: '.title-block > ul.nav',
   sidebar: '.nav.sidebar',
   submissionRows: '.content > table tbody tr',
   otherPages: '.pager a[href]:not(.current)',

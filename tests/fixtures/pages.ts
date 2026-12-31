@@ -21,10 +21,13 @@ const page = (title: string, body: string, { loggedIn = true, tabs = '' } = {}):
 <div class="skeleton"><div class="navigation"><div class="title-block"><h3><a href="/problemset/list/">CSES Problem Set</a></h3><h1>${title}</h1>
 <ul class="nav">${tabs}</ul></div></div><div class="content-wrapper">${body}</div></div></body></html>`;
 
+const submissionLinks = (submissions: FakeLink[]): string =>
+  submissions.map(({ id, score, time }) => `<a href="/problemset/result/${id}/">${time} <span class="task-score icon ${score}"></span></a>`).join('');
+
 const sidebar = (current: string, submissions: FakeLink[]): string => `<div class="nav sidebar"><h4>Introductory Problems</h4>
 <a class="current" href="/problemset/task/${current}">Sum Task<span class="task-score icon ${submissions.some(({ score }) => score === 'full') ? 'full' : submissions.length ? 'zero' : ''}"></span></a>
 <a href="/problemset/task/1083">Missing Number<span class="task-score icon "></span></a><hr/><h4>Your submissions</h4>
-${submissions.map(({ id, score, time }) => `<a href="/problemset/result/${id}/">${time} <span class="task-score icon ${score}"></span></a>`).join('')}</div>`;
+${submissionLinks(submissions)}</div>`;
 
 export const taskPage = (id: string, submissions: FakeLink[] = [], loggedIn = true): string =>
   page(
@@ -74,7 +77,10 @@ ${file(1, i + 1, 'input', test.input)}${file(2, i + 1, 'correct output', test.ex
   );
 };
 
-export const submitPage = (id: string, loggedIn = true): string =>
+// Without login CSES has no submit page at all, only this one with status 404.
+export const notFoundPage = (): string => page('CSES', '<div class="content">Not Found</div>', { loggedIn: false });
+
+export const submitPage = (id: string): string =>
   page(
     'Sum Task',
     `<div class="content"><form action="/course/send.php" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="test-token">
@@ -85,7 +91,6 @@ export const submitPage = (id: string, loggedIn = true): string =>
 <script>var options={"C++":["C++11","C++17","C++20","C++23"],"Python3":["CPython3","PyPy3"]};function checkSelects(){var o=document.getElementById("option"),l=document.getElementById("lang");
 if(l.value in options){o.innerHTML="";options[l.value].forEach(function(v){var e=document.createElement("option");e.text=v;o.add(e)});o.value=l.value=="C++"?"C++20":"PyPy3";document.getElementById("optionInput").style.display="";o.disabled=false}else{o.disabled=true}}
 window.addEventListener("load",function(){checkSelects();document.getElementById("lang").addEventListener("change",checkSelects)});</script></div>`,
-    { loggedIn },
   );
 
 // The "Results" tab of a problem. The real one was only seen with a single page; further pages follow its links.
@@ -103,6 +108,16 @@ export const viewPage = (taskId: string, submissions: FakeLink[], current: numbe
     { loggedIn },
   );
 };
+
+// Puts a login, results and submissions into a real public problem page.
+export const fillTask = (html: string, id: string, scores: Record<string, string>, submissions: FakeLink[]): string =>
+  html
+    .replaceAll('.css?1', '.css')
+    .replace('logo.png?1', 'logo.png')
+    .replace('href="/login">Login', 'href="/user/1">tester')
+    .replace('<li><a href="/problemset/stats/', `<li><a href="/problemset/submit/${id}/">Submit</a></li>\n<li><a href="/problemset/view/${id}/">Results</a></li>\n<li><a href="/problemset/stats/`)
+    .replace(/(href="\/problemset\/task\/(\d+)">[^<]*<span class="task-score icon )/g, (_, start: string, task: string) => `${start}${scores[task] ?? ''}`)
+    .replace('<h4>Your submissions</h4>', `<h4>Your submissions</h4>${submissionLinks(submissions)}`);
 
 // Puts results into the real public list of problems.
 export const fillList = (html: string, scores: Record<string, string>): string =>

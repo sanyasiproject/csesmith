@@ -41,6 +41,7 @@ export const FONT_SIZES = [12, 13, 14, 15, 16, 18, 20, 22];
 export const DEFAULT_SETTINGS: Settings = {
   hideTopics: false,
   lockResults: true,
+  openEditor: false,
   version: 'C++20',
   templates: DEFAULT_TEMPLATES,
   fontSize: 14,

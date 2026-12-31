@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { percent, topicProgress } from '../../analysis/progress';
 import type { TopicProgress } from '../../analysis/types';
 import type { CatalogTask } from '../../cses/types';
-import { Notice, Split, SplitLegend } from '../common';
+import { Split, SplitLegend } from '../common';
 import { writeAddress, type StatusFilter } from '../list/filters';
 
 type TopicSort = 'cses' | 'left' | 'most' | 'least';
@@ -42,12 +42,10 @@ export function Topics({ tasks, isHidden }: { tasks: CatalogTask[]; isHidden: bo
         )}
       </div>
       {isHidden && !isShownAnyway ? (
-        <Notice>
-          Topic names are hidden in your settings.{' '}
-          <button className="link" onClick={() => setShownAnyway(true)}>
-            Show them on this page
-          </button>
-        </Notice>
+        <div className="card row spread">
+          <p>Topic names are hidden in your settings.</p>
+          <button onClick={() => setShownAnyway(true)}>Show them on this page</button>
+        </div>
       ) : (
         <>
           <div className="row spread">

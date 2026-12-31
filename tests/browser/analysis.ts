@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import type { FakeSubmission } from './FakeCses';
 import { loadRealList } from './harness';
-import { connectGitHub, finnishTime, indiaTime, readStorage, runScenarios, see, until, type Scenario } from './scenarios';
+import { choice, connectGitHub, finnishTime, indiaTime, readStorage, runScenarios, see, topicLink, until, type Scenario } from './scenarios';
 
 const passed = { verdict: 'ACCEPTED', input: '1 1', expected: '2', actual: '2' };
 let nextId = 700;
@@ -11,7 +11,7 @@ const submit = (taskId: string, at: number, verdict = 'WRONG ANSWER'): FakeSubmi
 
 const tile = (page: Page, name: string) => page.locator('.tile', { hasText: name }).locator('.value').innerText();
 const topicRow = async (page: Page, name: string) => (await page.locator('.topics tbody tr', { hasText: name }).locator('td').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim());
-const names = (page: Page) => page.locator('.problems tbody td a').filter({ visible: true }).allInnerTexts();
+const names = (page: Page) => page.locator('.tasks tbody td a').filter({ visible: true }).allInnerTexts();
 const loaded = async (page: Page) => {
   await page.locator('.year').waitFor();
   await until('loading is over', async () => (await page.getByText('Loading your submissions').count()) === 0, 20_000);
@@ -38,7 +38,7 @@ const scenarios: Scenario[] = [
     assert.match(page.url(), /#analysis$/);
     assert.equal(await page.locator('.hero').innerText(), '2');
     await see(page, '33% done, 4 left');
-    assert.deepEqual(await page.locator('.legend a').allInnerTexts(), ['2 solved', '1 tried, not solved', '3 not tried']);
+    assert.deepEqual((await page.locator('.hero').locator('xpath=ancestor::section').getByRole('link').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()), ['Solved 2', 'Tried 1', 'Not tried 3']);
     assert.deepEqual([await tile(page, 'Streak now'), await tile(page, 'Longest streak'), await tile(page, 'Active days'), await tile(page, 'Submissions'), await tile(page, 'Problems solved')], ['3 days', '3 days', '4 of 6', '6', '2']);
     await see(page, 'Submit today to keep it');
     await see(page, '50% accepted');
@@ -115,7 +115,7 @@ const scenarios: Scenario[] = [
     await loaded(page);
     await page.locator('.topics tr', { hasText: 'Dynamic Programming' }).getByRole('link', { name: '2', exact: true }).click();
     await until('the list is filtered', async () => (await names(page)).join() === 'Dice Combinations,Minimizing Coins');
-    assert.equal(await page.getByLabel('Status').inputValue(), 'left');
+    assert.equal(await choice(page, 'Left').getAttribute('aria-pressed'), 'true');
     await see(page, '2 problems');
     await page.goBack();
     await loaded(page);
@@ -123,7 +123,7 @@ const scenarios: Scenario[] = [
     await until('the filters are still there', async () => (await names(page)).length === 2);
     await page.reload();
     await until('the filters survive a reload', async () => (await names(page)).length === 2);
-    await page.getByLabel('Topic').selectOption('');
+    await topicLink(page, 'All topics').click();
     await page.getByLabel('Search problems').fill('count');
     await page.waitForTimeout(500);
     assert.match(page.url(), /#problems\?search=count&status=left$/);
@@ -131,7 +131,7 @@ const scenarios: Scenario[] = [
     await page.waitForURL(/\/task\/1192/);
     await page.goBack();
     await until('Back keeps the search', async () => (await names(page)).join() === 'Counting Rooms');
-    await page.getByLabel('Status').selectOption('solved');
+    await choice(page, 'Solved').click();
     await page.getByRole('button', { name: 'Clear all filters' }).click();
     assert.equal((await names(page)).length, 6);
   }],
@@ -162,7 +162,7 @@ const scenarios: Scenario[] = [
     // Solved: the list says so. Failed again: only the problem page shows it.
     site.viewed = [];
     site.submissions.push(submit('1633', indiaTime(0, '00:01'), 'ACCEPTED'), submit('1068', indiaTime(0, '00:02')));
-    await (await open('/problemset/task/1068/')).getByLabel('Your code').waitFor();
+    await (await open('/problemset/task/1068/')).getByRole('button', { name: 'Write code' }).waitFor();
     const settings = await openSettings();
     await until('the change is noted', async () => (await readStorage(settings))['history:1/1068'].isComplete === false);
     await page.reload();
@@ -335,10 +335,10 @@ const scenarios: Scenario[] = [
   ['the way to the analysis from a problem and a result', async ({ site, open }) => {
     site.submissions = usual();
     const task = await open('/problemset/task/1068/');
-    await task.getByRole('link', { name: 'Your analysis' }).click();
+    await task.getByRole('link', { name: 'My analysis' }).click();
     await loaded(task);
     const result = await open(`/problemset/result/${site.submissions[2]!.id}/`);
-    await result.getByRole('link', { name: 'See your analysis' }).click();
+    await result.locator('csesmith-result').getByRole('link', { name: 'My analysis' }).click();
     await loaded(result);
   }],
 ];

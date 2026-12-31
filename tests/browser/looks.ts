@@ -1,9 +1,10 @@
 import type { Page } from 'playwright-core';
 import { makeYear, type PastSubmission } from '../fixtures/year';
-import { loadRealList, withLab } from './harness';
+import { openEditor } from './editing';
+import { loadFile, loadRealList, loadRealTask, withLab } from './harness';
 import { indiaTime } from './scenarios';
 
-// Takes pictures of every screen and measures how far each icon is from the middle of its text.
+// Takes pictures of every screen and measures how far icons and texts of one line are from each other.
 const CODE = '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int a, b;\n    cin >> a >> b;\n    cout << a + b << "\\n";\n}\n';
 const failedTest = { verdict: 'WRONG ANSWER', input: '2000000000 2000000000', expected: '4000000000', actual: '-294967296' };
 const passed = { verdict: 'ACCEPTED', input: '1 1', expected: '2', actual: '2' };
@@ -13,7 +14,7 @@ async function measure(page: Page, name: string): Promise<void> {
     const found: string[] = [];
     const roots: (Document | ShadowRoot)[] = [document, ...Array.from(document.querySelectorAll('*')).flatMap((el) => el.shadowRoot ?? [])];
     for (const root of roots) {
-      for (const button of Array.from(root.querySelectorAll('.smith :is(button, a.button, .streak, .badge, .status)'))) {
+      for (const button of Array.from(root.querySelectorAll('.smith :is(button, a.button, summary, .shortcut, .badge, .streak, .pill, .time)'))) {
         const icon = button.querySelector('svg')?.getBoundingClientRect();
         if (!icon) continue;
         const range = document.createRange();
@@ -21,6 +22,17 @@ async function measure(page: Page, name: string): Promise<void> {
         const box = words[0] ? (range.selectNodeContents(words[0]), range.getBoundingClientRect()) : button.getBoundingClientRect();
         const off = Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2));
         if (off > 1) found.push(`${button.textContent || button.getAttribute('aria-label')}: ${off.toFixed(1)} px`);
+      }
+      for (const row of Array.from(root.querySelectorAll('.tasks tbody tr:not(.group)')).slice(0, 40)) {
+        const middles = Array.from(row.querySelectorAll('svg, .name a, .time, td.muted')).flatMap((el) => {
+          const range = document.createRange();
+          const words = el.nodeName === 'svg' ? null : Array.from(el.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+          if (words) range.selectNodeContents(words);
+          const box = (words ? range : el).getBoundingClientRect();
+          return box.height ? [box.top + box.height / 2] : [];
+        });
+        const off = Math.max(...middles) - Math.min(...middles);
+        if (off > 0.5) found.push(`row ${row.textContent}: ${off.toFixed(1)} px`);
       }
       for (const el of Array.from(root.querySelectorAll('.smith *'))) {
         const box = el.getBoundingClientRect();
@@ -42,32 +54,36 @@ async function tour(width: number, isDark: boolean): Promise<void> {
   const tag = `${isDark ? 'dark' : 'light'}-${width}`;
   await withLab(async ({ site, open, openSettings, shot }) => {
     site.isDark = isDark;
+    site.loadFile = loadFile;
     site.realList = await loadRealList();
+    site.realTasks.set('1635', await loadRealTask('1635'));
     const taskIds = [...site.realList.matchAll(/problemset\/task\/(\d+)/g)].map((found) => found[1]!).filter((id) => id !== '1068');
     const year = makeYear(taskIds, indiaTime(0, '00:00'), 420);
     year.forEach(({ taskId, isAccepted }) => (site.extraScores[taskId] = isAccepted ? 'full' : 'zero'));
     site.submissions = [
       { id: '201', taskId: '1068', verdict: 'WRONG ANSWER', code: CODE, tests: [passed, failedTest] },
       { id: '202', taskId: '1068', verdict: 'ACCEPTED', code: CODE.replace('int a', 'long long a'), tests: [passed] },
+      { id: '203', taskId: '1635', verdict: 'TIME LIMIT EXCEEDED', code: CODE, tests: [], time: '2026-12-29 18:20:40' },
+      { id: '204', taskId: '1635', verdict: 'ACCEPTED', code: CODE, tests: [], time: '2026-12-29 18:41:05' },
     ];
     const settings = await openSettings();
     await settings.emulateMedia({ colorScheme: isDark ? 'dark' : 'light' });
     await settings.reload();
     await settings.getByLabel('Repository').waitFor();
-    await settings.evaluate(() => (globalThis as any).chrome.storage.local.set({ 'timer:1068': { seconds: 754, isRunning: false }, 'star:1083': true, 'failure:201': { taskId: '1068', verdict: 'wrong-answer', firstGuess: 'overflow', judgement: 'match', openedAt: 1 } }));
+    await settings.evaluate(() => (globalThis as any).chrome.storage.local.set({ 'timer:1068': { seconds: 754, isRunning: false }, 'timer:1070': { seconds: 3754, isRunning: false }, 'star:1083': true, 'failure:201': { taskId: '1068', verdict: 'wrong-answer', firstGuess: 'overflow', judgement: 'match', openedAt: 1 } }));
     const seen: [string, Page][] = [['settings', settings]];
     const before = await open('/problemset/#analysis');
     await before.getByRole('button', { name: 'Load my submissions' }).waitFor();
     seen.push(['before-loading', before]);
     await settings.evaluate((stored) => (globalThis as any).chrome.storage.local.set(stored), storedYear(year));
     const list = await open('/problemset/');
-    await list.locator('.problems').waitFor();
+    await list.locator('.tasks').waitFor();
     seen.push(['list', list]);
     const analysis = await open('/problemset/#analysis');
     await analysis.locator('.year').waitFor();
     seen.push(['analysis', analysis]);
     const scrolled = await open('/problemset/#problems?status=left');
-    await scrolled.locator('.problems').waitFor();
+    await scrolled.locator('.tasks').waitFor();
     await scrolled.evaluate(() => scrollTo(0, 900));
     seen.push(['scrolled', scrolled]);
     const tip = await open('/problemset/#analysis');
@@ -87,14 +103,29 @@ async function tour(width: number, isDark: boolean): Promise<void> {
     await accepted.getByRole('button', { name: 'What fixed it?' }).click();
     await accepted.locator('.compare').waitFor();
     seen.push(['accepted', accepted]);
-    const task = await open('/problemset/task/1068/');
-    await task.getByLabel('Your code').waitFor();
+    const question = await open('/problemset/task/1635');
+    await question.getByRole('button', { name: 'Write code' }).waitFor();
+    seen.push(['question', question]);
+    const beside = await openEditor(await open('/problemset/task/1635'));
+    seen.push(['beside', beside]);
+    if (width > 928) {
+      const wide = await openEditor(await open('/problemset/task/1635'));
+      await wide.getByRole('separator', { name: 'Resize the editor' }).focus();
+      for (let press = 0; press < 6; press++) await wide.keyboard.press('ArrowLeft');
+      seen.push(['wide-editor', wide]);
+    }
+    const task = await openEditor(await open('/problemset/task/1068/'));
     await task.getByRole('button', { name: 'Add my own test' }).click();
     seen.push(['task', task]);
-    const python = await open('/problemset/task/1069/');
+    const python = await openEditor(await open('/problemset/task/1069/'));
     await python.getByLabel('Language', { exact: true }).selectOption('CPython3');
     await python.getByRole('tab', { name: 'Stress test' }).click();
     seen.push(['python', python]);
+    const message = await openEditor(await open('/problemset/task/1068/'));
+    site.isLoggedIn = false;
+    await message.getByRole('button', { name: 'Submit to CSES' }).click();
+    await message.getByText('Nothing was submitted').first().waitFor();
+    seen.push(['message', message]);
     for (const [name, page] of seen) {
       await page.bringToFront();
       await page.waitForTimeout(150);
@@ -105,4 +136,4 @@ async function tour(width: number, isDark: boolean): Promise<void> {
 }
 
 await Promise.all([tour(1440, true), tour(390, false)]);
-await tour(1440, false);
+await Promise.all([tour(1440, false), tour(720, true)]);

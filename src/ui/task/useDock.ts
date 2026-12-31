@@ -1,7 +1,9 @@
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 const WIDTH_KEY = 'csesmith-width';
-const CLOSED_KEY = 'csesmith-closed';
+// Kept for this browser tab only: the number of the question whose editor is open.
+const OPEN_KEY = 'csesmith-open';
+const START_WIDTH = 46;
 const STEP = 4;
 const DOCKED_CLASS = 'csesmith-docked';
 
@@ -15,9 +17,9 @@ export interface Dock {
 }
 
 // Keeps the workspace beside the problem and makes room for it on the page.
-export function useDock(): Dock {
-  const [width, setWidth] = useState(() => clamp(Number(localStorage.getItem(WIDTH_KEY)) || 50));
-  const [isOpen, setOpen] = useState(() => localStorage.getItem(CLOSED_KEY) !== 'yes');
+export function useDock(taskId: string, isOpenAtStart: boolean): Dock {
+  const [width, setWidth] = useState(() => clamp(Number(localStorage.getItem(WIDTH_KEY)) || START_WIDTH));
+  const [isOpen, setOpen] = useState(() => isOpenAtStart || sessionStorage.getItem(OPEN_KEY) === taskId);
 
   useEffect(() => {
     const page = document.documentElement;
@@ -32,20 +34,25 @@ export function useDock(): Dock {
     localStorage.setItem(WIDTH_KEY, String(next));
   };
 
-  const show = (isShown: boolean) => () => {
-    setOpen(isShown);
-    localStorage.setItem(CLOSED_KEY, isShown ? 'no' : 'yes');
+  const open = () => {
+    setOpen(true);
+    sessionStorage.setItem(OPEN_KEY, taskId);
+  };
+
+  const close = () => {
+    setOpen(false);
+    sessionStorage.removeItem(OPEN_KEY);
   };
 
   return {
     isOpen,
-    open: show(true),
-    close: show(false),
+    open,
+    close,
     grip: {
       role: 'separator',
       tabIndex: 0,
       'aria-orientation': 'vertical',
-      'aria-label': 'Resize CSESmith',
+      'aria-label': 'Resize the editor',
       'aria-valuenow': Math.round(width),
       onPointerDown: (event: PointerEvent<HTMLElement>) => event.currentTarget.setPointerCapture(event.pointerId),
       onPointerMove: (event: PointerEvent<HTMLElement>) => {

@@ -25,16 +25,20 @@ export const SORT_LABELS: Record<SortOrder, string> = {
   name: 'Name',
   'most-solved': 'Most solved',
   'least-solved': 'Least solved',
-  hardest: 'Lowest success rate',
+  hardest: 'Hardest first',
 };
 
 export const STATUS_LABELS: Record<StatusFilter, string> = {
-  all: 'All problems',
+  all: 'All',
   solved: 'Solved',
-  left: 'Left to solve',
-  attempted: 'Tried, not solved',
+  left: 'Left',
+  attempted: 'Tried',
   todo: 'Not tried',
 };
+
+// What a status button says in full, and the mark it shows.
+export const STATUS_HINTS: Record<StatusFilter, string> = { all: 'All problems', solved: 'Solved', left: 'Left to solve: tried or not tried', attempted: 'Tried, not solved', todo: 'Not tried' };
+export const STATUS_MARKS: Partial<Record<StatusFilter, TaskStatus>> = { solved: 'solved', attempted: 'attempted', todo: 'none' };
 
 const STATUS_OF: Record<Exclude<StatusFilter, 'all'>, TaskStatus[]> = { solved: ['solved'], left: ['attempted', 'none'], attempted: ['attempted'], todo: ['none'] };
 

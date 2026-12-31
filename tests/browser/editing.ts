@@ -7,6 +7,13 @@ export const COMPILE_MS = 45_000;
 export const PYTHON = 'a, b = map(int, input().split())\nprint(a + b)\n';
 export const pickLanguage = (page: Page, version: string) => page.getByLabel('Language', { exact: true }).selectOption(version);
 
+// A question opens alone, so the editor has to be asked for.
+export async function openEditor(page: Page): Promise<Page> {
+  await page.getByRole('button', { name: /^(Write|Continue my) code$/ }).click();
+  await page.getByLabel('Your code').waitFor();
+  return page;
+}
+
 export async function write(page: Page, code: string, label = 'Your code'): Promise<void> {
   await page.getByLabel(label, { exact: true }).click();
   await page.keyboard.press('ControlOrMeta+a');

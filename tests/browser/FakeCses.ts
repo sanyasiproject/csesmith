@@ -1,5 +1,5 @@
 import type { BrowserContext, Route } from 'playwright-core';
-import { fillList, listPage, resultPage, submitPage, taskPage, viewPage, type FakeLink, type FakeTest } from '../fixtures/pages';
+import { fillList, fillTask, listPage, notFoundPage, resultPage, submitPage, taskPage, viewPage, type FakeLink, type FakeTest } from '../fixtures/pages';
 
 export interface FakeSubmission {
   id: string;
@@ -16,6 +16,8 @@ export interface FakeFile {
   sha: string;
 }
 
+const CONTENT_TYPES: Record<string, string> = { css: 'text/css', js: 'text/javascript', png: 'image/png' };
+
 // Answers for cses.fi and api.github.com, so no test ever touches a real account.
 export class FakeCses {
   isLoggedIn = true;
@@ -30,6 +32,10 @@ export class FakeCses {
   extraScores: Record<string, string> = {};
   // The real list of problems, for pictures. Without it a short made-up one is used.
   realList = '';
+  // Real problem pages by number, for the same reason.
+  realTasks = new Map<string, string>();
+  // Loads other public files of CSES, such as its fonts. Only the pictures need them.
+  loadFile: ((path: string) => Promise<Buffer>) | null = null;
   pageSize = 100;
   // Problems whose "Results" page answers with an error.
   brokenTasks = new Set<string>();
@@ -49,13 +55,21 @@ export class FakeCses {
       .reverse();
   }
 
+  private scores(): Record<string, string> {
+    const scores = { ...this.extraScores };
+    this.submissions.forEach((item) => (scores[item.taskId] = this.linksOf(item.taskId).some(({ score }) => score === 'full') ? 'full' : 'zero'));
+    return scores;
+  }
+
   private async answerCses(route: Route): Promise<void> {
     const url = new URL(route.request().url());
-    const html = (body: string) => route.fulfill({ contentType: 'text/html; charset=UTF-8', body: this.dress(body) });
+    const html = (body: string, status = 200) => route.fulfill({ status, contentType: 'text/html; charset=UTF-8', body: this.dress(body) });
     const [, , kind = '', id = '', part = ''] = url.pathname.split('/');
     if (url.pathname.startsWith('/problemset')) {
+      const realTask = this.realTasks.get(id);
+      if (kind === 'task' && realTask) return html(fillTask(realTask, id, this.scores(), this.linksOf(id)));
       if (kind === 'task') return html(taskPage(id, this.isLoggedIn ? this.linksOf(id) : [], this.isLoggedIn));
-      if (kind === 'submit') return html(submitPage(id, this.isLoggedIn));
+      if (kind === 'submit') return this.isLoggedIn ? html(submitPage(id)) : html(notFoundPage(), 404);
       if (kind === 'result') {
         const found = this.submissions.find((item) => item.id === id);
         return found ? html(resultPage(id, found.taskId, found.verdict, found.code, found.tests, this.linksOf(found.taskId))) : route.fulfill({ status: 404, body: 'none' });
@@ -65,14 +79,12 @@ export class FakeCses {
         await new Promise((resolve) => setTimeout(resolve, this.viewDelayMs));
         return this.brokenTasks.has(id) ? route.fulfill({ status: 500, body: 'no' }) : html(viewPage(id, this.isLoggedIn ? this.linksOf(id) : [], Number(part || 1), this.pageSize, this.isLoggedIn));
       }
-      const scores = { ...this.extraScores };
-      this.submissions.forEach((item) => (scores[item.taskId] = this.linksOf(item.taskId).some(({ score }) => score === 'full') ? 'full' : 'zero'));
-      return html(this.realList ? fillList(this.realList, scores) : listPage(scores, this.isLoggedIn));
+      return html(this.realList ? fillList(this.realList, this.scores()) : listPage(this.scores(), this.isLoggedIn));
     }
     if (url.pathname === '/course/send.php') return this.receiveSubmission(route);
     if (url.pathname.startsWith('/save/')) return route.fulfill({ contentType: 'text/plain', body: this.testFile(url.pathname) });
-    const asset = this.assets.get(url.pathname);
-    if (asset) return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'image/png', body: asset });
+    const asset = this.assets.get(url.pathname) ?? (await this.loadFile?.(url.pathname));
+    if (asset) return route.fulfill({ contentType: CONTENT_TYPES[url.pathname.split('.').at(-1) ?? ''] ?? 'application/octet-stream', body: asset });
     return route.fulfill({ status: 404, body: '' });
   }
 

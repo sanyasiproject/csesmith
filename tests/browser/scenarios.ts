@@ -37,6 +37,10 @@ export async function until(what: string, isTrue: () => Promise<boolean> | boole
   }
 }
 
+// The buttons above the list, and the topics beside it.
+export const choice = (page: Page, name: string) => page.locator('.choices').getByRole('button', { name: new RegExp(`^${name} \\d`) });
+export const topicLink = (page: Page, name: string) => page.getByRole('navigation', { name: 'Topics' }).getByRole('button', { name: new RegExp(`^${name}`) });
+
 export const readStorage = (settingsPage: Page): Promise<Record<string, any>> =>
   settingsPage.evaluate(() => (globalThis as any).chrome.storage.local.get(null));
 

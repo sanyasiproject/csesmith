@@ -36,6 +36,10 @@ const loadAssets = async (): Promise<Map<string, Buffer>> =>
 // The public list of all problems, for pictures.
 export const loadRealList = async (): Promise<string> => (await loadOnce('problemset.html', 'problemset/')).toString('utf8');
 
+// One public problem page, and the fonts and scripts it uses.
+export const loadRealTask = async (id: string): Promise<string> => (await loadOnce(`task-${id}.html`, `problemset/task/${id}`)).toString('utf8');
+export const loadFile = (path: string): Promise<Buffer> => loadOnce(path.slice(1).replaceAll('/', '_'), path.slice(1));
+
 export async function withLab(body: (lab: Lab) => Promise<void>, width = 1440): Promise<void> {
   const profile = await mkdtemp(join(tmpdir(), 'csesmith-'));
   const context = await chromium.launchPersistentContext(profile, {

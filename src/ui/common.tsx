@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { TaskStatus } from '../cses/types';
 
 const PATHS = {
   play: 'M5 3.5v9l7-4.5z',
@@ -10,11 +11,16 @@ const PATHS = {
   reset: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3',
   check: 'M3.5 8.5l3 3 6-7',
   cross: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
-  chart: 'M3 13.5V8M8 13.5V2.5M13 13.5V5.5',
   flame: 'M8.2 1.8c.3 2.7 3.6 3.9 3.6 7.5a3.8 3.8 0 0 1-7.6 0c0-1.5.7-2.5 1.5-3.3.2 1 .7 1.5 1.3 1.7-.3-2 .2-4.4 1.2-5.9z',
   trophy: 'M5 2.5h6v4a3 3 0 0 1-6 0zM5 3.8H2.7c0 2 .8 3 2.5 3.2M11 3.8h2.3c0 2-.8 3-2.5 3.2M8 9.5v2.5M5.5 13.5h5',
   calendar: 'M2.8 4h10.4v9.2H2.8zM2.8 7h10.4M5.5 2.5v2.8M10.5 2.5v2.8',
   send: 'M8 10.5V2.8M4.8 6L8 2.8 11.2 6M2.8 10.5v2.7h10.4v-2.7',
+  code: 'M5 4.5L1.8 8 5 11.5M11 4.5L14.2 8 11 11.5M9.2 3L6.8 13',
+  chart: 'M3 13.5V8M8 13.5V2.5M13 13.5V5.5',
+  list: 'M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01',
+  chevron: 'M6 3.5L10.5 8 6 12.5',
+  external: 'M6.5 3.5h6v6M12.5 3.5L4 12',
+  clock: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM8 5v3.2l2 1.3',
 };
 
 export type IconName = keyof typeof PATHS;
@@ -51,6 +57,14 @@ export const Tile = ({ icon, color, label, value, note }: { icon: IconName; colo
       <p className="muted small">{note}</p>
     </div>
   </div>
+);
+
+// Rows and filter buttons share this mark, so the buttons also explain the colours.
+export const Mark = ({ status }: { status: TaskStatus }) => (
+  <span className={`status ${status}`}>
+    {status === 'solved' && <Icon name="check" />}
+    {status === 'attempted' && <Icon name="cross" />}
+  </span>
 );
 
 // Solved, tried and not tried in one bar. The numbers always stand beside it as text.

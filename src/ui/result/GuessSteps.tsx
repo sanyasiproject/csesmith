@@ -7,7 +7,7 @@ import { firstDifference, sameOutput } from '../../engine/tokens';
 import type { BugType, FailureContext, Judgement } from '../../engine/types';
 import { languageFromCses } from '../../languages/helpers';
 import { readItem, writeItem } from '../../storage/store';
-import { messageOf, Notice, shorten, type Tone } from '../common';
+import { Icon, messageOf, Notice, shorten, type Tone } from '../common';
 import { loadFailure } from './failedCases';
 
 const ANSWERS: Record<Judgement, { tone: Tone; text: string }> = {
@@ -169,15 +169,19 @@ export function GuessSteps({ result, onShowDetails }: { result: ResultPage; onSh
             <button className="primary" onClick={() => void check()} disabled={!guess}>
               Check my guess
             </button>
-            {result.taskId && <a href={`/problemset/task/${result.taskId}/`}>Back to my code</a>}
+            {result.taskId && (
+              <a className="button" href={`/problemset/task/${result.taskId}/`}>
+                <Icon name="code" /> Back to my code
+              </a>
+            )}
           </div>
           {judgement && <Notice tone={ANSWERS[judgement].tone}>{ANSWERS[judgement].text}</Notice>}
         </Step>
       </ol>
       {onShowDetails && (
-        <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={onShowDetails}>
-          Show all test details from CSES
-        </button>
+        <div>
+          <button onClick={onShowDetails}>Show all test details from CSES</button>
+        </div>
       )}
     </div>
   );

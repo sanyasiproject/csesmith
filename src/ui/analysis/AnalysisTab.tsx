@@ -4,8 +4,8 @@ import { PACE_MAX_DAYS, PACE_WEEKS } from '../../analysis/constants';
 import { dayOf, formatMonth } from '../../analysis/dates';
 import { countProgress, percent } from '../../analysis/progress';
 import type { CatalogTask } from '../../cses/types';
-import { Notice, Split } from '../common';
-import { writeAddress } from '../list/filters';
+import { Mark, Split } from '../common';
+import { STATUS_HINTS, STATUS_LABELS, STATUS_MARKS, writeAddress, type StatusFilter } from '../list/filters';
 import { Practice } from './Practice';
 import { Solving } from './Solving';
 import { Topics } from './Topics';
@@ -27,6 +27,7 @@ function usePace({ history, isComplete }: HistoryState, left: number): string {
 const Overall = ({ tasks, state }: { tasks: CatalogTask[]; state: HistoryState }) => {
   const { solved, tried, total } = countProgress(tasks);
   const pace = usePace(state, total - solved);
+  const counts: Partial<Record<StatusFilter, number>> = { solved, attempted: tried, todo: total - solved - tried };
   return (
     <section className="card stack">
       <div className="row spread" style={{ alignItems: 'flex-end' }}>
@@ -38,20 +39,13 @@ const Overall = ({ tasks, state }: { tasks: CatalogTask[]; state: HistoryState }
         </p>
       </div>
       <Split solved={solved} tried={tried} total={total} />
-      <ul className="legend">
-        <li>
-          <span className="key solved" />
-          <a href={writeAddress('problems', { status: 'solved' })}>{solved} solved</a>
-        </li>
-        <li>
-          <span className="key tried" />
-          <a href={writeAddress('problems', { status: 'attempted' })}>{tried} tried, not solved</a>
-        </li>
-        <li>
-          <span className="key" />
-          <a href={writeAddress('problems', { status: 'todo' })}>{total - solved - tried} not tried</a>
-        </li>
-      </ul>
+      <div className="row choices">
+        {(Object.keys(counts) as StatusFilter[]).map((status) => (
+          <a key={status} className="button chip" href={writeAddress('problems', { status })} title={STATUS_HINTS[status]}>
+            <Mark status={STATUS_MARKS[status] ?? 'none'} /> {STATUS_LABELS[status]} <strong>{counts[status]}</strong>
+          </a>
+        ))}
+      </div>
       {pace && <p className="muted">{pace}</p>}
     </section>
   );
@@ -60,9 +54,14 @@ const Overall = ({ tasks, state }: { tasks: CatalogTask[]; state: HistoryState }
 export function AnalysisTab({ tasks, isLoggedIn, hideTopics, state }: { tasks: CatalogTask[]; isLoggedIn: boolean; hideTopics: boolean; state: HistoryState }) {
   if (!isLoggedIn) {
     return (
-      <Notice>
-        <a href="/login">Log in to CSES</a> to see your analysis.
-      </Notice>
+      <section className="card stack">
+        <p>Log in to see your analysis.</p>
+        <div>
+          <a className="button primary" href="/login">
+            Log in to CSES
+          </a>
+        </div>
+      </section>
     );
   }
   return (

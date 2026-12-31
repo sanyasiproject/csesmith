@@ -6,6 +6,7 @@ import { Compartment, EditorState, Prec, type Extension } from '@codemirror/stat
 import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import type { Language } from '../languages/types';
 import type { EditorColors } from '../storage/types';
 import { editorTheme } from './editorThemes';
@@ -37,8 +38,8 @@ export function CodeEditor({ value, label, language, look, className = '', onCha
   const holder = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const appearance = useRef(new Compartment());
-  const handlers = useRef({ onChange, onRun, onSubmit });
-  handlers.current = { onChange, onRun, onSubmit };
+  const latest = useRef({ value, onChange, onRun, onSubmit });
+  latest.current = { value, onChange, onRun, onSubmit };
 
   useEffect(() => {
     const parent = holder.current;
@@ -46,7 +47,7 @@ export function CodeEditor({ value, label, language, look, className = '', onCha
     const press = (key: string, action: 'onRun' | 'onSubmit') => ({
       key,
       run: () => {
-        handlers.current[action]?.();
+        latest.current[action]?.();
         return true;
       },
     });
@@ -62,7 +63,10 @@ export function CodeEditor({ value, label, language, look, className = '', onCha
         appearance.current.of(lookOf(look)),
         EditorView.contentAttributes.of({ 'aria-label': label }),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) handlers.current.onChange(update.state.doc.toString());
+          if (!update.docChanged) return;
+          const text = update.state.doc.toString();
+          // Applied at once: a run or submit right after a paste must never use the old code.
+          if (text !== latest.current.value) flushSync(() => latest.current.onChange(text));
         }),
       ],
     });
