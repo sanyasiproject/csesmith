@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { openEditor } from './editing';
+import { openEditor, pickLanguage, write } from './editing';
 import { loadRealList } from './harness';
 import { choice, connectGitHub, readStorage, runScenarios, see, topicLink, until, type Scenario } from './scenarios';
 
@@ -8,6 +8,8 @@ const FIXED = CODE.replace('int a,b', 'long long a,b');
 const overflowTest = { verdict: 'WRONG ANSWER', input: '2000000000 2000000000', expected: '4000000000', actual: '-294967296' };
 const passed = { verdict: 'ACCEPTED', input: '1 1', expected: '2', actual: '2' };
 const names = (page: import('playwright-core').Page) => page.locator('.tasks tbody a').allInnerTexts();
+
+const SAVED = '// saved before the update\nint main() {}';
 
 const scenarios: Scenario[] = [
   ['list: search, filters, sort', async ({ site, open, shot }) => {
@@ -250,6 +252,44 @@ const scenarios: Scenario[] = [
     assert.ok(site.files.get('introductory-problems/1068-weird-algorithm.cpp')?.content.includes('new accepted'));
     await page.reload();
     await see(page, 'All 2 solved problems are saved');
+  }],
+  ['update: a page that was open says so and stops without errors', async ({ open, openSettings, shot }) => {
+    // Without developer mode Chrome keeps an unpacked extension switched off after its reload.
+    const extensions = await open('chrome://extensions');
+    await extensions.evaluate(() => (globalThis as any).chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }));
+    const settings = await openSettings();
+    const list = await open('/problemset/');
+    await list.locator('.tasks').waitFor();
+    const alone = await open('/problemset/task/1069/');
+    await alone.getByRole('button', { name: 'Write code' }).waitFor();
+    const page = await openEditor(await open('/problemset/task/1068/'));
+    const errors: string[] = [];
+    for (const tab of [list, alone, page]) tab.on('pageerror', (error) => errors.push(error.message));
+    await write(page, SAVED);
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('.outdated').count(), 0);
+    await settings.evaluate(() => (globalThis as any).chrome.runtime.reload()).catch(() => undefined);
+    await see(page, 'CSESmith was updated.');
+    await write(page, 'int main() { return 1; }');
+    // Longer than the timer needs to save itself.
+    await page.waitForTimeout(6000);
+    await shot(page, 'outdated');
+    await pickLanguage(page, 'PyPy3');
+    await page.getByLabel('Your code').waitFor();
+    await pickLanguage(page, 'C++20');
+    assert.match(await page.locator('.cm-content').innerText(), /return 1/, 'the code stays, so it can be copied');
+    await list.bringToFront();
+    await list.locator('.star').first().click();
+    await see(list, 'CSESmith was updated.');
+    await alone.bringToFront();
+    await openEditor(alone);
+    await see(alone, 'CSESmith was updated.');
+    assert.deepEqual(errors, []);
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await page.getByLabel('Your code').waitFor();
+    assert.equal(await page.locator('.outdated').count(), 0);
+    assert.match(await page.locator('.cm-content').innerText(), /saved before the update/);
   }],
 ];
 

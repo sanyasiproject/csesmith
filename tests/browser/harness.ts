@@ -61,7 +61,7 @@ export async function withLab(body: (lab: Lab) => Promise<void>, width = 1440): 
     const open = async (path: string) => {
       const page = await context.newPage();
       page.on('pageerror', (error) => console.log('   page error:', error.message));
-      await page.goto(path.startsWith('chrome-extension') ? path : `https://cses.fi${path}`);
+      await page.goto(path.startsWith('chrome') ? path : `https://cses.fi${path}`);
       return page;
     };
     await body({
