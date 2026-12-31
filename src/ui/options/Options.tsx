@@ -148,7 +148,7 @@ export function Options({ theme }: { theme: Theme }) {
           <h2>GitHub</h2>
           <label className="field">
             <span>Repository</span>
-            <input value={settings.repo} placeholder="your-name/cses-solutions" onChange={(event) => change({ repo: cleanRepo(event.target.value) })} />
+            <input value={settings.repo} placeholder="your-name/cses-solutions" onChange={(event) => change({ repo: event.target.value })} onBlur={() => change({ repo: cleanRepo(settings.repo) })} />
           </label>
           <div className="field">
             <div className="row">
