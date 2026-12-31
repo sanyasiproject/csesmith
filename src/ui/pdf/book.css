@@ -1,13 +1,13 @@
 /* The paper: A4 with 174 mm x 253 mm for text. "measuring" below uses the same numbers. */
-/* No system-ui here: Chrome stores that Mac font as shapes, and PDF viewers draw its "l" too dark. */
+/* The fonts come with the extension. With fonts of the computer, PDF viewers drew the plain bar of an "l" too dark. */
 @page {
   size: A4;
   margin: 23mm 18mm 21mm;
   /* Chrome prints its own date and address on every page without a text up here. */
-  @top-left { content: 'CSES Problem Set'; font: 600 8.5pt 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; vertical-align: bottom; padding-bottom: 6mm; }
-  @top-right { font: 8.5pt 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #5f6670; vertical-align: bottom; padding-bottom: 6mm; }
-  @bottom-left { font: 8.5pt 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #5f6670; vertical-align: top; padding-top: 6mm; }
-  @bottom-right { content: counter(page); font: 600 9pt 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #1f2328; vertical-align: top; padding-top: 6mm; }
+  @top-left { content: 'CSES Problem Set'; font: 600 8.5pt 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; vertical-align: bottom; padding-bottom: 6mm; }
+  @top-right { font: 8.5pt 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #5f6670; vertical-align: bottom; padding-bottom: 6mm; }
+  @bottom-left { font: 8.5pt 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #5f6670; vertical-align: top; padding-top: 6mm; }
+  @bottom-right { content: counter(page); font: 600 9pt 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #1f2328; vertical-align: top; padding-top: 6mm; }
 }
 @page full { margin: 0; @top-left { content: none; } @bottom-right { content: none; } }
 
@@ -16,22 +16,22 @@
   --quiet: #5f6670;
   --rule: #ddd8d0;
   color: var(--ink);
-  font: 10.5pt/1.6 Charter, 'Bitstream Charter', 'Iowan Old Style', Cambria, Georgia, serif;
+  font: 10.5pt/1.6 'Charis SIL', Charter, 'Bitstream Charter', 'Iowan Old Style', Cambria, Georgia, serif;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
 .book :is(h1, h2, h3, h4, p, ul, ol, pre) { margin: 0; padding: 0; }
-.book :is(h1, h2, h3, h4) { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; break-after: avoid; }
+.book :is(h1, h2, h3, h4) { font-family: 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; break-after: avoid; }
 .book a { color: inherit; text-decoration: none; }
 .book i { font-style: normal; }
-.book .full { page: full; position: relative; overflow: hidden; width: 210mm; height: 297mm; box-sizing: border-box; padding: 22mm 20mm; font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; }
+.book .full { page: full; position: relative; overflow: hidden; width: 210mm; height: 297mm; box-sizing: border-box; padding: 22mm 20mm; font-family: 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; }
 
 /* Question pages: blue is always the question and green always the solution, whatever the colour of the topic is. */
 .book .question { --deep: #1757ac; --soft: #ebf3fd; }
 .book .answer { --deep: #14722f; --soft: #e8f6ec; }
 .book .chapter-head h1 { font-size: 25pt; line-height: 1.15; font-weight: 750; letter-spacing: -0.015em; text-wrap: balance; }
 .book .chapter-head .numeral { color: var(--deep); }
-.book .facts { display: flex; flex-wrap: wrap; gap: 2mm; margin-top: 4mm; font: 8.5pt/1 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; }
+.book .facts { display: flex; flex-wrap: wrap; gap: 2mm; margin-top: 4mm; font: 8.5pt/1 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; }
 .book .facts > * { padding: 1.7mm 2.8mm; border: 0.25mm solid var(--rule); border-radius: 4mm; color: var(--quiet); }
 .book .facts .strong { border-color: var(--soft); background: var(--soft); color: var(--deep); font-weight: 650; }
 .book .band { margin: 9mm 0 4.5mm; padding: 2.2mm 4mm; border-radius: 1.5mm; background: var(--deep); color: #fff; font-size: 12pt; line-height: 1.2; font-weight: 650; }
@@ -57,7 +57,7 @@
 .book :is(pre, code) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-ligatures: none; }
 .book :not(pre) > code { padding: 0.2mm 1.2mm; border-radius: 1mm; background: #f3f0eb; font-size: 0.86em; }
 .book pre { padding: 3mm 4mm; border: 0.25mm solid var(--rule); border-radius: 2mm; background: #faf8f5; font-size: 8.8pt; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; orphans: 3; widows: 3; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.book .listing-title, .book .sample-title { width: fit-content; padding: 1.1mm 3mm; border-radius: 1.5mm 1.5mm 0 0; font: 650 8pt/1.3 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; break-after: avoid; }
+.book .listing-title, .book .sample-title { width: fit-content; padding: 1.1mm 3mm; border-radius: 1.5mm 1.5mm 0 0; font: 650 8pt/1.3 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; break-after: avoid; }
 .book .listing-title { background: var(--deep); color: #fff; }
 .book .sample-title { background: var(--soft); color: var(--deep); }
 .book .whole { break-inside: avoid; }
@@ -99,7 +99,7 @@
 .book .tiles a { display: grid; place-items: center; height: 100%; border-radius: inherit; background: #fff; color: var(--deep); font-size: 10.5pt; font-weight: 700; }
 
 /* Contents */
-.book .contents { break-before: page; font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; }
+.book .contents { break-before: page; font-family: 'IBM Plex Sans', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; }
 .book .contents h1 { font-size: 28pt; line-height: 1.1; font-weight: 780; letter-spacing: -0.02em; }
 .book .contents .legend { display: flex; align-items: center; gap: 1.6mm; margin-top: 3mm; color: var(--quiet); font-size: 8.8pt; }
 .book .own-mark { flex: none; width: 1.9mm; height: 1.9mm; border: 0.4mm solid var(--quiet); border-radius: 50%; }
