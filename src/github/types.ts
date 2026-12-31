@@ -1,3 +1,5 @@
+import type { PdfScope } from '../pdf/scope';
+
 export interface Solution {
   taskId: string;
   taskName: string;
@@ -20,6 +22,11 @@ export interface SettingsRequest {
   type: 'open-settings';
 }
 
-export type BackgroundRequest = PushRequest | CheckRequest | SettingsRequest;
+export interface PdfRequest {
+  type: 'open-pdf';
+  scope: PdfScope;
+}
+
+export type BackgroundRequest = PushRequest | CheckRequest | SettingsRequest | PdfRequest;
 
 export type BackgroundReply = { ok: true; url: string } | { ok: false; error: string };

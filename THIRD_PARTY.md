@@ -10,6 +10,7 @@
 | [CPython](https://www.python.org) | Inside Pyodide | PSF-2.0 |
 | [browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) | Runs the compiled programs | MIT or Apache-2.0 |
 | [CodeMirror](https://codemirror.net) | Code editor | MIT |
+| [KaTeX](https://katex.org) | Draws the formulas of the PDF | MIT |
 | [React](https://react.dev) | Interface | MIT |
 | [WXT](https://wxt.dev) | Builds the extension | MIT |
 

@@ -1,6 +1,6 @@
 import { CSES_ORIGIN, LIST_URL, REQUEST_GAP_MS } from './constants';
-import { parseList, parseResult, parseSubmissionsPage, parseTask } from './parse';
-import type { ProblemList, ResultPage, SubmissionLink, SubmissionsPage, TaskPage } from './types';
+import { parseList, parseResult, parseStudyPages, parseSubmissionsPage, parseTask } from './parse';
+import type { ProblemList, ResultPage, StudyPages, SubmissionLink, SubmissionsPage, TaskPage } from './types';
 
 export const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -43,6 +43,12 @@ export async function fetchSubmissions(taskId: string, accountId: string): Promi
   }
   if (found.size < total) throw new Error(`Only ${found.size} of ${total} submissions could be read.`);
   return [...found.values()];
+}
+
+// The question and the analysis, which CSES shows only for solved problems.
+export async function fetchStudyPages(taskId: string): Promise<StudyPages> {
+  const [task, model] = await Promise.all([load(`/problemset/task/${taskId}/`), load(`/problemset/model/${taskId}/`)]);
+  return parseStudyPages(toDocument(task), toDocument(model));
 }
 
 export const fetchText = (url: string): Promise<string> => load(url);

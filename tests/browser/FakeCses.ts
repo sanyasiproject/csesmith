@@ -1,5 +1,6 @@
 import type { BrowserContext, Route } from 'playwright-core';
-import { fillList, fillTask, listPage, notFoundPage, resultPage, submitPage, taskPage, viewPage, type FakeLink, type FakeTest } from '../fixtures/pages';
+import { fillList, fillTask, listPage, modelPage, notFoundPage, resultPage, submitPage, taskPage, viewPage, withQuestion, type FakeLink, type FakeTest } from '../fixtures/pages';
+import { PICTURE, PICTURE_SVG, PLAIN_STUDY, type FakeStudy } from '../fixtures/study';
 
 export interface FakeSubmission {
   id: string;
@@ -40,6 +41,13 @@ export class FakeCses {
   // Problems whose "Results" page answers with an error.
   brokenTasks = new Set<string>();
   viewed: string[] = [];
+  // Questions and analyses by problem. The others get a plain one.
+  studies = new Map<string, FakeStudy>();
+  // Problems whose "Analysis" page was asked for.
+  studied: string[] = [];
+  studyDelayMs = 0;
+  // A problem page lists only this many of the newest submissions.
+  shownSubmissions = Infinity;
   viewDelayMs = 0;
 
   async install(context: BrowserContext): Promise<void> {
@@ -68,7 +76,17 @@ export class FakeCses {
     if (url.pathname.startsWith('/problemset')) {
       const realTask = this.realTasks.get(id);
       if (kind === 'task' && realTask) return html(fillTask(realTask, id, this.scores(), this.linksOf(id)));
-      if (kind === 'task') return html(taskPage(id, this.isLoggedIn ? this.linksOf(id) : [], this.isLoggedIn));
+      const study = this.studies.get(id) ?? PLAIN_STUDY;
+      if (kind === 'task') {
+        const plain = taskPage(id, this.isLoggedIn ? this.linksOf(id).slice(0, this.shownSubmissions) : [], this.isLoggedIn);
+        return html(study.question === undefined ? plain : withQuestion(plain, study.question));
+      }
+      if (kind === 'model') {
+        this.studied.push(id);
+        await new Promise((resolve) => setTimeout(resolve, this.studyDelayMs));
+        if (this.brokenTasks.has(id)) return route.fulfill({ status: 500, body: 'no' });
+        return this.isLoggedIn && this.scores()[id] === 'full' ? html(modelPage(id, study.analysis ?? '', this.linksOf(id))) : html(notFoundPage(), 404);
+      }
       if (kind === 'submit') return this.isLoggedIn ? html(submitPage(id)) : html(notFoundPage(), 404);
       if (kind === 'result') {
         const found = this.submissions.find((item) => item.id === id);
@@ -83,6 +101,7 @@ export class FakeCses {
     }
     if (url.pathname === '/course/send.php') return this.receiveSubmission(route);
     if (url.pathname.startsWith('/save/')) return route.fulfill({ contentType: 'text/plain', body: this.testFile(url.pathname) });
+    if (url.pathname === PICTURE) return route.fulfill({ contentType: 'image/svg+xml', body: PICTURE_SVG });
     const asset = this.assets.get(url.pathname) ?? (await this.loadFile?.(url.pathname));
     if (asset) return route.fulfill({ contentType: CONTENT_TYPES[url.pathname.split('.').at(-1) ?? ''] ?? 'application/octet-stream', body: asset });
     return route.fulfill({ status: 404, body: '' });

@@ -1,5 +1,5 @@
 import { SELECTORS } from './constants';
-import type { CatalogTask, ProblemList, ResultPage, Sample, SubmissionLink, SubmissionsPage, TaskPage, TaskStatus, TestResult, Verdict } from './types';
+import type { CatalogTask, ProblemList, ResultPage, Sample, StudyPages, SubmissionLink, SubmissionsPage, TaskPage, TaskStatus, TestResult, Verdict } from './types';
 
 const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\u00a0/g, ' ').trim();
 
@@ -145,6 +145,18 @@ export function parseTask(doc: Document, path: string): TaskPage | null {
     samples: parseSamples(statement),
     submissions: parseSubmissions(doc),
     status: parseStatus(doc.querySelector(`${SELECTORS.sidebar} a.current .task-score`), isLoggedIn(doc)),
+  };
+}
+
+export function parseStudyPages(task: Document, model: Document): StudyPages {
+  const analysis = model.querySelector(SELECTORS.statement);
+  if (!analysis) throw new Error('CSES did not show the analysis page.');
+  return {
+    accountId: parseAccount(task),
+    limits: Array.from(task.querySelectorAll(SELECTORS.constraints)).map((item) => text(item).replace(/\s+/g, ' ')),
+    question: task.querySelector(SELECTORS.statement),
+    analysis,
+    submissions: parseSubmissions(task),
   };
 }
 

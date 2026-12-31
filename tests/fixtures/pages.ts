@@ -40,6 +40,13 @@ export const taskPage = (id: string, submissions: FakeLink[] = [], loggedIn = tr
     { loggedIn, tabs: `<li><a href="/problemset/task/${id}/" class="current">Task</a></li><li><a href="/problemset/submit/${id}/">Submit</a></li>` },
   );
 
+// Another question in the same page.
+export const withQuestion = (html: string, question: string): string => html.replace(/<div class="md">[\s\S]*?<\/div>/, () => `<div class="md">${question}</div>`);
+
+// The "Analysis" tab of a solved problem. CSES leaves the text empty when there is none.
+export const modelPage = (id: string, analysis: string, submissions: FakeLink[]): string =>
+  page('Sum Task', `<div class="content"><link rel="stylesheet" href="/lib/katex/katex.min.css"><script>window.fromCses = 1</script><style>.x{}</style><div class="md">${analysis}</div></div>${sidebar(id, submissions)}`);
+
 export const listPage = (scores: Record<string, string>, loggedIn = true): string => {
   const item = (id: string, name: string, solved: number, tried: number) =>
     `<li class="task"><a href="/problemset/task/${id}">${name}</a><span class="detail">${solved} / ${tried}</span> <span class="task-score icon ${scores[id] ?? ''}"></span></li>`;

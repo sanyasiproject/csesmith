@@ -173,6 +173,9 @@ export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage;
     changeCode(initial.templates[language]);
   };
 
+  const isSolved = task.status === 'solved';
+  const openPdf = () => void askBackground({ type: 'open-pdf', scope: { kind: 'task', value: task.id } });
+
   // Opening puts the cursor into the code, closing puts it back on the button.
   const moveFocus = (switchView: () => void, target: string) => () => {
     flushSync(switchView);
@@ -184,6 +187,11 @@ export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage;
     return (
       <div className="smith corner" data-theme={theme} ref={root}>
         {timer.isRunning && <TimerButton className="" control={control} />}
+        {isSolved && (
+          <button onClick={openPdf} title="The question with its solution">
+            <Icon name="download" /> Download PDF
+          </button>
+        )}
         {initial && (
           <button className="primary opener" onClick={moveFocus(dock.open, '.cm-content')}>
             <Icon name="code" /> {hasOwnCode ? 'Continue my code' : 'Write code'}
@@ -208,6 +216,11 @@ export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage;
         <button className={`icon plain ${isStarred ? 'on' : ''}`} onClick={toggleStar} aria-pressed={isStarred} aria-label="Star this problem" title="Star this problem">
           <Icon name="star" isFilled={isStarred} />
         </button>
+        {isSolved && (
+          <button className="icon plain" onClick={openPdf} aria-label="Download PDF" title="Download the question with its solution as PDF">
+            <Icon name="download" />
+          </button>
+        )}
         <button className="icon plain" onClick={() => void askBackground({ type: 'open-settings' })} aria-label="Settings" title="Settings">
           <Icon name="settings" />
         </button>

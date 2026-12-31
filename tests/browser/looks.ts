@@ -1,7 +1,8 @@
 import type { Page } from 'playwright-core';
+import { FULL_STUDY, NO_ANALYSIS } from '../fixtures/study';
 import { makeYear, type PastSubmission } from '../fixtures/year';
 import { openEditor } from './editing';
-import { loadFile, loadRealList, loadRealTask, withLab } from './harness';
+import { loadFile, loadRealList, loadRealTask, withLab, type Lab } from './harness';
 import { indiaTime } from './scenarios';
 
 // Takes pictures of every screen and measures how far icons and texts of one line are from each other.
@@ -50,9 +51,37 @@ function storedYear(year: PastSubmission[]): Record<string, unknown> {
   return stored;
 }
 
+// The page of the PDF: one problem, one without an analysis, stopped, and still loading.
+async function openPdfScreens({ context, site, extensionId }: Lab, isDark: boolean): Promise<[string, Page][]> {
+  await context.addInitScript('window.print = () => undefined');
+  const open = async (scope = '') => {
+    const page = await context.newPage();
+    await page.emulateMedia({ colorScheme: isDark ? 'dark' : 'light' });
+    await page.goto(`chrome-extension://${extensionId}/pdf.html${scope && `#${scope}`}`);
+    return page;
+  };
+  const save = (page: Page) => page.locator('button:enabled', { hasText: 'Save as PDF' }).waitFor();
+  site.studies.set('1068', FULL_STUDY).set('1635', NO_ANALYSIS);
+  site.brokenTasks.add('1083').add('1069');
+  const single = await open('task=1068');
+  const own = await open('task=1635');
+  await Promise.all([save(single), save(own)]);
+  const topic = await open('topic=Interactive+Problems');
+  await save(topic);
+  const stopped = await open();
+  await stopped.getByText(/^[3-9] of/).waitFor();
+  await stopped.getByRole('button', { name: 'Stop' }).click();
+  await save(stopped);
+  site.studyDelayMs = 60_000;
+  const loading = await open();
+  await loading.getByRole('button', { name: 'Stop' }).waitFor();
+  return [['pdf-single', single], ['pdf-own', own], ['pdf-topic', topic], ['pdf-stopped', stopped], ['pdf-loading', loading]];
+}
+
 async function tour(width: number, isDark: boolean): Promise<void> {
   const tag = `${isDark ? 'dark' : 'light'}-${width}`;
-  await withLab(async ({ site, open, openSettings, shot }) => {
+  await withLab(async (lab) => {
+    const { site, open, openSettings, shot, context, extensionId } = lab;
     site.isDark = isDark;
     site.loadFile = loadFile;
     site.realList = await loadRealList();
@@ -143,11 +172,19 @@ async function tour(width: number, isDark: boolean): Promise<void> {
     await python.getByLabel('Language', { exact: true }).selectOption('CPython3');
     await python.getByRole('tab', { name: 'Stress test' }).click();
     seen.push(['python', python]);
+    seen.push(...(await openPdfScreens(lab, isDark)));
     const message = await openEditor(await open('/problemset/task/1068/'));
     site.isLoggedIn = false;
     await message.getByRole('button', { name: 'Submit to CSES' }).click();
     await message.getByText('Nothing was submitted').first().waitFor();
     seen.push(['message', message]);
+    // The real list always comes with a login.
+    site.realList = '';
+    const loggedOut = await context.newPage();
+    await loggedOut.emulateMedia({ colorScheme: isDark ? 'dark' : 'light' });
+    await loggedOut.goto(`chrome-extension://${extensionId}/pdf.html`);
+    await loggedOut.getByText('Log in to CSES first').waitFor();
+    seen.push(['pdf-logged-out', loggedOut]);
     for (const [name, page] of seen) {
       await page.bringToFront();
       await page.waitForTimeout(150);
