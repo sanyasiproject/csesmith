@@ -21,6 +21,14 @@ export interface Settings {
   autoPush: boolean;
 }
 
+// Code with a short name: typing the shortcut and Tab in an editor inserts it.
+export interface Template {
+  name: string;
+  shortcut: string;
+  language: Language;
+  code: string;
+}
+
 export interface Draft {
   version: Version;
   // Null means nothing was written in that language yet, so the template is shown.
@@ -91,4 +99,5 @@ export interface StoredItems {
   failure: FailureRecord;
   pushed: PushRecord;
   history: TaskHistory;
+  template: Template;
 }

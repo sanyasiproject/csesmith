@@ -36,6 +36,14 @@ export function watchSettings(onChange: () => void): () => void {
   return () => area().onChanged.removeListener(listener);
 }
 
+export function watchItems(kind: keyof StoredItems, onChange: () => void): () => void {
+  const listener = (changes: Record<string, unknown>) => {
+    if (Object.keys(changes).some((key) => key.startsWith(`${kind}:`))) onChange();
+  };
+  area().onChanged.addListener(listener);
+  return () => area().onChanged.removeListener(listener);
+}
+
 export const writeSettings = (settings: Settings): Promise<void> => area().set({ settings });
 
 export const writePending = (pending: PendingSubmission): Promise<void> => area().set({ pending });

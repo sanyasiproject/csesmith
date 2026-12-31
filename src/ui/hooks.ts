@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { wait } from '../cses/api';
 import { SELECTORS } from '../cses/constants';
 import { DEFAULT_SETTINGS } from '../storage/constants';
-import { readItem, readSettings, removeItem, watchSettings, writeItem } from '../storage/store';
-import type { Settings } from '../storage/types';
+import { readAll, readItem, readSettings, removeItem, watchItems, watchSettings, writeItem } from '../storage/store';
+import type { Settings, Template } from '../storage/types';
 import { messageOf } from './common';
 
 export type Theme = 'light' | 'dark';
@@ -32,6 +32,17 @@ export function useSettings(): Settings {
     return watchSettings(load);
   }, []);
   return settings;
+}
+
+// All templates by id, sorted by name.
+export function useTemplates(): Map<string, Template> {
+  const [templates, setTemplates] = useState(new Map<string, Template>());
+  useEffect(() => {
+    const load = () => void readAll('template').then((found) => setTemplates(new Map([...found].sort(([, a], [, b]) => a.name.localeCompare(b.name)))));
+    load();
+    return watchItems('template', load);
+  }, []);
+  return templates;
 }
 
 export function useStar(id: string): [isStarred: boolean, toggle: () => void] {

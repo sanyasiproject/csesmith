@@ -117,6 +117,28 @@ async function tour(width: number, isDark: boolean): Promise<void> {
     const task = await openEditor(await open('/problemset/task/1068/'));
     await task.getByRole('button', { name: 'Add my own test' }).click();
     seen.push(['task', task]);
+    await settings.evaluate(() => {
+      const names = ['Union find', 'Segment tree with lazy updates', 'Fast input', 'Sieve', 'Dijkstra', 'Binary search on the answer', 'Modular power', 'Trie', 'Topological sort'];
+      const words = ['dsu', 'segtree', 'fast', 'sieve', 'dij', 'bs', 'modpow', 'a_very_long_shortcut', 'topo'];
+      return (globalThis as any).chrome.storage.local.set(Object.fromEntries(names.map((name, index) => [`template:t${index}`, { name, shortcut: words[index], language: 'cpp', code: 'struct DSU {\n    int n;\n};' }])));
+    });
+    const templates = await openEditor(await open('/problemset/task/1068/'));
+    await templates.getByRole('tab', { name: 'Templates' }).click();
+    await templates.getByRole('button', { name: 'Insert Sieve' }).waitFor();
+    seen.push(['templates', templates]);
+    const form = await openEditor(await open('/problemset/task/1068/'));
+    await form.getByRole('tab', { name: 'Templates' }).click();
+    await form.getByRole('button', { name: 'Edit Sieve' }).click();
+    await form.getByLabel('Name', { exact: true }).fill('');
+    await form.getByRole('button', { name: 'Save template' }).click();
+    await form.getByRole('button', { name: 'Save template' }).scrollIntoViewIfNeeded();
+    seen.push(['template-form', form]);
+    const mine = await openSettings();
+    await mine.emulateMedia({ colorScheme: isDark ? 'dark' : 'light' });
+    await mine.reload();
+    await mine.getByRole('button', { name: 'Edit Sieve' }).waitFor();
+    await mine.getByRole('heading', { name: 'My templates' }).evaluate((heading) => heading.scrollIntoView());
+    seen.push(['my-templates', mine]);
     const python = await openEditor(await open('/problemset/task/1069/'));
     await python.getByLabel('Language', { exact: true }).selectOption('CPython3');
     await python.getByRole('tab', { name: 'Stress test' }).click();

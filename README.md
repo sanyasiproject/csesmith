@@ -16,8 +16,9 @@ A free browser extension that turns the [CSES Problem Set](https://cses.fi/probl
 - **Compare two codes** line by line, for example your last failed try with the accepted one.
 - **Save to GitHub** in the folder and with the file name you choose. Each file starts with a link to the problem. Old accepted solutions can be saved in one go.
 - **Search, sort and star** problems, and see your time per problem. The filters stay in the address, so Back and reload keep them.
+- **Your own templates:** up to 100 for each language, added with a **+** button. Type a template's shortcut in the editor and press `Tab` to insert its code.
 - **Hide topic names**, because they often give away the solution.
-- **Make the editor yours:** eight colour sets, font size, and a template for each language. `Ctrl/Cmd + Enter` runs all tests and `Ctrl/Cmd + Shift + Enter` submits.
+- **Make the editor yours:** eight colour sets, font size, and a start template for each language. `Ctrl/Cmd + Enter` runs all tests and `Ctrl/Cmd + Shift + Enter` submits.
 
 ![The problem list with solved and tried rows](docs/list.png)
 
