@@ -180,6 +180,10 @@
 .smith .test:first-of-type { border-top: 0; padding-top: 0; }
 .smith .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 
+.smith .templates li { padding: 8px 0; border-top: 1px solid var(--line); }
+.smith .templates .actions { display: flex; gap: 8px; margin-left: auto; }
+.smith .templates strong { flex-basis: 110px; font-weight: 600; overflow-wrap: anywhere; }
+
 /* Compare */
 .smith .compare { border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 60vh; }
 .smith .compare table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 12.5px/1.5 var(--mono); }
@@ -354,6 +358,7 @@
   .smith .side > * { flex: none; }
   .smith .wide-only { display: none; }
   .smith .filters select { flex: 1 1 auto; }
+  .smith.dock .tabs button { padding: 0 8px; }
   .smith .topic { grid-template-columns: 1fr; }
   .smith .year { grid-template-columns: repeat(3, 1fr); }
 }

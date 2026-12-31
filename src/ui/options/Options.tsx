@@ -11,6 +11,7 @@ import type { EditorColors, Settings } from '../../storage/types';
 import { CodeEditor } from '../CodeEditor';
 import { Icon, Notice, type Tone } from '../common';
 import type { Theme } from '../hooks';
+import { Templates } from '../templates/Templates';
 
 const EXAMPLE: Solution = { taskId: '1083', taskName: 'Missing Number', section: 'Introductory Problems', language: 'C++', submissionId: '', code: '' };
 const REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/;
@@ -142,6 +143,20 @@ export function Options({ theme }: { theme: Theme }) {
           <p className="muted">
             Shortcuts while you write code: <kbd>Ctrl/Cmd + Enter</kbd> runs all tests, <kbd>Ctrl/Cmd + Shift + Enter</kbd> submits to CSES.
           </p>
+        </section>
+
+        <section className="stack">
+          <div className="row">
+            <h2 className="grow">My templates</h2>
+            <select aria-label="Language of my templates" value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+              {(Object.keys(LANGUAGES) as Language[]).map((name) => (
+                <option key={name} value={name}>
+                  {LANGUAGES[name].name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Templates language={language} look={{ theme, colors: settings.colors, fontSize: settings.fontSize }} />
         </section>
 
         <section className="stack">

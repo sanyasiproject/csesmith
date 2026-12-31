@@ -11,9 +11,10 @@ import { PLAIN_LONG, PLAIN_LONG_NOTE } from '../../runner/constants';
 import { RunnerClient } from '../../runner/RunnerClient';
 import { readItem, readSettings, removeItem, writeItem, writePending } from '../../storage/store';
 import type { Settings } from '../../storage/types';
-import { CodeEditor } from '../CodeEditor';
+import { CodeEditor, type EditorHandle } from '../CodeEditor';
 import { formatTime, Icon, messageOf, Notice, type Tone } from '../common';
 import { useDelayedSave, usePageTheme, useSettings, useStar } from '../hooks';
+import { Templates } from '../templates/Templates';
 import { CompareTab } from './CompareTab';
 import { StressTab } from './StressTab';
 import { TestsTab } from './TestsTab';
@@ -21,7 +22,7 @@ import type { TestCard, TestOutcome } from './types';
 import { useDock } from './useDock';
 import { useTimer, type TimerControl } from './useTimer';
 
-const TABS = { tests: 'Tests', stress: 'Stress test', compare: 'Compare' } as const;
+const TABS = { tests: 'Tests', stress: 'Stress test', compare: 'Compare', templates: 'Templates' } as const;
 type TabId = keyof typeof TABS;
 
 const MIN_LOCAL_LIMIT_MS = 5000;
@@ -61,6 +62,7 @@ export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage;
   const [status, setStatus] = useState('');
   const [message, setMessage] = useState<Message | null>(null);
   const compiled = useRef('');
+  const editor = useRef<EditorHandle>(null);
   const runner = useMemo(() => new RunnerClient(setStatus), []);
   const language = languageOf(version);
   const code = codes[language];
@@ -215,7 +217,7 @@ export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage;
       </div>
       <div className="dock-body">
         {initial && (
-          <CodeEditor key={language} className="main" label="Your code" language={language} look={look} value={code} onChange={changeCode} onRun={() => void run(tests)} onSubmit={() => void submit()} />
+          <CodeEditor key={language} ref={editor} className="main" label="Your code" language={language} look={look} value={code} onChange={changeCode} onRun={() => void run(tests)} onSubmit={() => void submit()} />
         )}
         <div className="bar row" style={{ borderTop: '1px solid var(--line)', borderBottom: 0 }}>
           <button className="primary" onClick={() => void run(tests)} disabled={isBusy || tests.length === 0} title="Ctrl or Cmd + Enter">
@@ -225,7 +227,7 @@ export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage;
             Submit to CSES
           </button>
           <span className="grow" />
-          <button onClick={useTemplate}>Use template</button>
+          <button onClick={useTemplate} title="Replace your code with the template for new problems">Use template</button>
           <select aria-label="Language" value={version} disabled={isBusy} onChange={(event) => changeVersion(event.target.value as Version)}>
             {VERSIONS.map((name) => (
               <option key={name} value={name}>
@@ -267,7 +269,11 @@ export function Workspace({ task, isLoggedIn, isOpenAtStart }: { task: TaskPage;
             )}
             {tab === 'stress' && <StressTab taskId={task.id} code={code} version={version} look={look} runner={runner} timeLimitMs={timeLimitMs} onAddTest={addTest} />}
             {tab === 'compare' && <CompareTab editorCode={code} submissions={task.submissions} />}
-            {tab !== 'compare' && <p className="muted small" style={{ marginTop: 16 }}>Code runs inside your browser. Speed and language versions differ from CSES, so CSES has the final word.</p>}
+            {/* Stays in place while hidden, so a half-written template is not lost. */}
+            <div hidden={tab !== 'templates'}>
+              <Templates language={language} look={look} onInsert={(text) => editor.current?.insert(text)} />
+            </div>
+            {(tab === 'tests' || tab === 'stress') && <p className="muted small" style={{ marginTop: 16 }}>Code runs inside your browser. Speed and language versions differ from CSES, so CSES has the final word.</p>}
           </div>
         </div>
       </div>
