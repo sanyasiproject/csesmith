@@ -200,6 +200,14 @@ const scenarios: Scenario[] = [
     assert.equal(site.commits.length, 1);
   }],
   ['accepted: own file name, branch, no link, automatic save', async (lab) => {
+    const typing = await lab.openSettings();
+    const repository = typing.getByLabel('Repository');
+    for (const name of ['tester/cses', 'tester/cses.github.io']) {
+      await repository.fill('');
+      await repository.pressSequentially(name);
+      await repository.blur();
+      assert.equal(await repository.inputValue(), name);
+    }
     const settings = await connectGitHub(lab, 'https://github.com/tester/cses.git');
     await see(settings, 'Connected to tester/cses.');
     await settings.getByLabel('Folder (optional)').fill('my solutions/cpp');
