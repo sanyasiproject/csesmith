@@ -11,6 +11,8 @@
 | [browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) | Runs the compiled programs | MIT or Apache-2.0 |
 | [CodeMirror](https://codemirror.net) | Code editor | MIT |
 | [KaTeX](https://katex.org) | Draws the formulas of the PDF | MIT |
+| [IBM Plex Sans](https://github.com/IBM/plex) | Headings of the PDF | OFL-1.1 |
+| [Charis](https://software.sil.org/charis/) | Text of the PDF | OFL-1.1 |
 | [React](https://react.dev) | Interface | MIT |
 | [WXT](https://wxt.dev) | Builds the extension | MIT |
 

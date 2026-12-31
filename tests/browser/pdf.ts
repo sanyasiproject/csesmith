@@ -77,6 +77,9 @@ const scenarios: Scenario[] = [
     await save(page).click();
     assert.equal(await prints(page), 2);
     assert.ok((await countPages(page)) >= 3);
+    const file = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+    for (const font of ['IBMPlexSans', 'CharisSIL']) assert.ok(file.includes(font), `${font} comes with the extension`);
+    assert.doesNotMatch(file, /\/Type3\b|Charter|HelveticaNeue|SFNS/, 'no letters as shapes, no text fonts of the computer');
   }],
   ['pdf: without an analysis it is the latest accepted code, also an older one', async (lab) => {
     await prepare(lab);
