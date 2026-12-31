@@ -1,23 +1,6 @@
 import assert from 'node:assert/strict';
-import type { Page } from 'playwright-core';
+import { COMPILE_MS, pickLanguage, program, runAll, SUM, write } from './editing';
 import { readStorage, runScenarios, see, until, type Scenario } from './scenarios';
-
-const program = (body: string) => `#include <bits/stdc++.h>\nusing namespace std;\n${body}`;
-const SUM = program('int main(){ long long a,b; cin>>a>>b; cout<<a+b<<"\\n"; }');
-const COMPILE_MS = 45_000;
-
-async function write(page: Page, code: string, label = 'Your code'): Promise<void> {
-  await page.getByLabel(label, { exact: true }).click();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.insertText(code);
-}
-
-async function runAll(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Run all tests' }).click();
-  await page.getByText(/^(Passed|Wrong output|Crashed|Too slow|Finished)$/).or(page.getByText('does not compile')).first().waitFor({ timeout: COMPILE_MS });
-  await until('the run is over', () => page.getByRole('button', { name: 'Run all tests' }).isEnabled(), 20_000);
-  return page.locator('.tab-body').innerText();
-}
 
 const scenarios: Scenario[] = [
   ['run: passes, then shows the first difference', async ({ open, shot }) => {
@@ -85,7 +68,7 @@ const scenarios: Scenario[] = [
   }],
   ['submit: fills the CSES form and opens the result', async ({ site, open, openSettings }) => {
     const page = await open('/problemset/task/6/');
-    await page.getByLabel('C++ version').selectOption('C++17');
+    await pickLanguage(page, 'C++17');
     await write(page, SUM);
     await page.getByRole('button', { name: 'Submit to CSES' }).click();
     await page.waitForURL(/\/problemset\/result\/\d+/, { timeout: 10_000 });

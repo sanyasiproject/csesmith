@@ -11,6 +11,7 @@ const context = (cases: FailedCase[], extra: Partial<FailureContext> = {}): Fail
   failedTests: 6,
   totalTests: 10,
   code: 'int main() {}',
+  language: 'cpp',
   ...extra,
 });
 const top = (value: FailureContext) => findBugs(value)[0];

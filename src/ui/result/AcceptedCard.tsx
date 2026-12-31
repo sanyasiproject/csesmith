@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchResult } from '../../cses/api';
+import { ANALYSIS_URL } from '../../cses/constants';
 import type { ResultPage, SubmissionLink } from '../../cses/types';
 import { saveSolution } from '../../github/saveSolution';
 import { readItem, readSettings, writeItem } from '../../storage/store';
@@ -61,6 +62,7 @@ export function AcceptedCard({ result, submissions }: { result: ResultPage; subm
           </button>
         )}
         {lastFailure && earlier === null && <button onClick={() => void compare()}>What fixed it?</button>}
+        <a href={ANALYSIS_URL}>See your analysis</a>
       </div>
       {push.kind === 'failed' && <Notice tone="bad">{push.error}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}

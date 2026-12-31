@@ -3,9 +3,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
+import { noteSubmissions } from '../../analysis/history';
 import { SELECTORS } from '../../cses/constants';
 import { fillSubmitForm } from '../../cses/fillSubmitForm';
-import { isLoggedIn, parseCatalog, parseSubmissions, parseTask } from '../../cses/parse';
+import { isLoggedIn, parseAccount, parseList, parseResult, parseSubmissions, parseTask } from '../../cses/parse';
 import { readSettings, takePending } from '../../storage/store';
 import { messageOf, Notice } from '../../ui/common';
 import { ListPage } from '../../ui/list/ListPage';
@@ -43,21 +44,30 @@ function addPageStyles(): void {
 }
 
 async function showList(ctx: ContentScriptContext): Promise<void> {
-  const tasks = parseCatalog(document);
-  if (tasks.length === 0) return;
-  await show(ctx, { name: 'csesmith-list', anchor: SELECTORS.content, append: 'first' }, <ListPage tasks={tasks} isLoggedIn={isLoggedIn(document)} />);
+  const list = parseList(document);
+  if (list.tasks.length === 0) return;
+  await show(ctx, { name: 'csesmith-list', anchor: SELECTORS.content, append: 'first' }, <ListPage start={list} />);
   document.documentElement.classList.add('csesmith-list');
+}
+
+// Tells the analysis that this problem has submissions it does not know yet.
+async function noteThisPage(taskId: string | null | undefined): Promise<void> {
+  const accountId = parseAccount(document);
+  if (accountId && taskId) await noteSubmissions(accountId, taskId, parseSubmissions(document));
 }
 
 async function showTask(ctx: ContentScriptContext): Promise<void> {
   const task = parseTask(document, location.pathname);
-  if (task) await show(ctx, { name: 'csesmith-workspace', anchor: 'body', append: 'last' }, <Workspace task={task} isLoggedIn={isLoggedIn(document)} />);
+  if (!task) return;
+  await show(ctx, { name: 'csesmith-workspace', anchor: 'body', append: 'last' }, <Workspace task={task} isLoggedIn={isLoggedIn(document)} />);
+  await noteThisPage(task.id);
 }
 
 async function showResult(ctx: ContentScriptContext, submissionId: string): Promise<void> {
   const hasSummary = !!document.querySelector('.content > .summary-table');
   const place: Place = { name: 'csesmith-result', anchor: hasSummary ? '.content > .summary-table' : SELECTORS.content, append: hasSummary ? 'after' : 'first' };
   await show(ctx, place, <ResultPanel submissionId={submissionId} submissions={parseSubmissions(document)} />);
+  await noteThisPage(parseResult(document, location.pathname)?.taskId);
 }
 
 async function submitPending(ctx: ContentScriptContext, taskId: string): Promise<void> {

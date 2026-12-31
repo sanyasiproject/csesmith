@@ -28,6 +28,14 @@ export async function readSettings(): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(settings as Partial<Settings> | undefined) };
 }
 
+export function watchSettings(onChange: () => void): () => void {
+  const listener = (changes: Record<string, unknown>) => {
+    if ('settings' in changes) onChange();
+  };
+  area().onChanged.addListener(listener);
+  return () => area().onChanged.removeListener(listener);
+}
+
 export const writeSettings = (settings: Settings): Promise<void> => area().set({ settings });
 
 export const writePending = (pending: PendingSubmission): Promise<void> => area().set({ pending });

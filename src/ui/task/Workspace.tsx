@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CSES_ORIGIN, MAX_CODE_BYTES } from '../../cses/constants';
+import { ANALYSIS_URL, CSES_ORIGIN, MAX_CODE_BYTES } from '../../cses/constants';
 import type { TaskPage } from '../../cses/types';
 import { sameOutput } from '../../engine/tokens';
 import { askBackground } from '../../github/askBackground';
+import { VERSION_LABELS, VERSIONS } from '../../languages/constants';
+import { languageOf } from '../../languages/helpers';
+import type { Language, Version } from '../../languages/types';
 import { PLAIN_LONG, PLAIN_LONG_NOTE } from '../../runner/constants';
 import { RunnerClient } from '../../runner/RunnerClient';
-import { STANDARDS } from '../../storage/constants';
 import { readItem, readSettings, removeItem, writeItem, writePending } from '../../storage/store';
-import type { CppStandard } from '../../storage/types';
+import type { Settings } from '../../storage/types';
 import { CodeEditor } from '../CodeEditor';
 import { formatTime, Icon, messageOf, Notice, type Tone } from '../common';
-import { useDelayedSave, usePageTheme, useStar } from '../hooks';
+import { useDelayedSave, usePageTheme, useSettings, useStar } from '../hooks';
 import { CompareTab } from './CompareTab';
 import { StressTab } from './StressTab';
 import { TestsTab } from './TestsTab';
@@ -33,9 +35,12 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
   const dock = useDock();
   const { timer, start, pause, reset } = useTimer(task.id);
   const [isStarred, toggleStar] = useStar(task.id);
-  const [template, setTemplate] = useState<string | null>(null);
-  const [code, setCode] = useState('');
-  const [standard, setStandard] = useState<CppStandard>('C++20');
+  const { colors, fontSize } = useSettings();
+  const look = { theme, colors, fontSize };
+  // The settings from when the page opened, so a new template never replaces code that is on screen.
+  const [initial, setInitial] = useState<Settings | null>(null);
+  const [codes, setCodes] = useState<Record<Language, string>>({ cpp: '', python: '' });
+  const [version, setVersion] = useState<Version>('C++20');
   const [ownTests, setOwnTests] = useState<TestCard[]>([]);
   const [outcomes, setOutcomes] = useState(new Map<string, TestOutcome>());
   const [tab, setTab] = useState<TabId>('tests');
@@ -44,14 +49,19 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
   const [message, setMessage] = useState<Message | null>(null);
   const compiled = useRef('');
   const runner = useMemo(() => new RunnerClient(setStatus), []);
+  const language = languageOf(version);
+  const code = codes[language];
   const timeLimitMs = Math.max(MIN_LOCAL_LIMIT_MS, task.timeLimitSec * 4000);
 
   const saveDraft = useCallback(() => {
-    const isUnchanged = code === template || code.trim() === '';
-    void (isUnchanged ? removeItem('draft', task.id) : writeItem('draft', task.id, { code })).catch(() =>
+    if (!initial) return;
+    const ownCode = (name: Language) => (codes[name] === initial.templates[name] || codes[name].trim() === '' ? null : codes[name]);
+    const own = { cpp: ownCode('cpp'), python: ownCode('python') };
+    const isUnchanged = own.cpp === null && own.python === null && version === initial.version;
+    void (isUnchanged ? removeItem('draft', task.id) : writeItem('draft', task.id, { version, codes: own })).catch(() =>
       setMessage({ tone: 'bad', text: 'Your code could not be saved in this browser. Copy it somewhere safe.' }),
     );
-  }, [code, template, task.id]);
+  }, [codes, version, initial, task.id]);
   const draftSave = useDelayedSave(saveDraft, 300);
   const testSave = useDelayedSave(() => {
     const kept = ownTests.map(({ id, input, expected }) => ({ id, input, expected }));
@@ -60,9 +70,9 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
 
   useEffect(() => {
     void Promise.all([readSettings(), readItem('draft', task.id), readItem('tests', task.id)]).then(([settings, draft, saved]) => {
-      setTemplate(settings.template);
-      setStandard(settings.standard);
-      setCode(draft?.code ?? settings.template);
+      setInitial(settings);
+      setVersion(draft?.version ?? settings.version);
+      setCodes({ cpp: draft?.codes.cpp ?? settings.templates.cpp, python: draft?.codes.python ?? settings.templates.python });
       setOwnTests((saved ?? []).map((test) => ({ ...test, title: '', isSample: false })));
     });
     return () => runner.close();
@@ -75,9 +85,15 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
 
   const changeCode = (next: string) => {
     if (next === code) return;
-    setCode(next);
+    setCodes((current) => ({ ...current, [language]: next }));
     draftSave.schedule();
     if (timer.seconds === 0 && !timer.isRunning && task.status !== 'solved') start();
+  };
+
+  const changeVersion = (next: Version) => {
+    setVersion(next);
+    setMessage(null);
+    draftSave.schedule();
   };
 
   const changeTests = (next: TestCard[]) => {
@@ -91,11 +107,11 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
   };
 
   const compile = async (): Promise<boolean> => {
-    const key = `${standard}\n${code}`;
+    const key = `${version}\n${code}`;
     if (compiled.current === key) return true;
-    const result = await runner.compile('main', code, standard);
+    const result = await runner.compile('main', code, version);
     compiled.current = result.isOk ? key : '';
-    if (!result.isOk) setMessage({ tone: 'bad', text: `Your code does not compile.\n${result.message}` });
+    if (!result.isOk) setMessage({ tone: 'bad', text: `${language === 'cpp' ? 'Your code does not compile.' : 'Your code has a syntax error.'}\n${result.message}` });
     return result.isOk;
   };
 
@@ -108,7 +124,7 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
     setOutcomes((current) => new Map([...current].filter(([id]) => !chosen.some((test) => test.id === id))));
     try {
       if (!(await compile())) return;
-      if (PLAIN_LONG.test(code)) setMessage({ tone: 'warn', text: PLAIN_LONG_NOTE });
+      if (language === 'cpp' && PLAIN_LONG.test(code)) setMessage({ tone: 'warn', text: PLAIN_LONG_NOTE });
       for (const test of chosen) {
         setStatus(`Running ${test.title.toLowerCase()}…`);
         const result = await runner.run('main', test.input, timeLimitMs);
@@ -133,13 +149,13 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
           : null;
     if (problem) return setMessage({ tone: 'warn', text: problem });
     draftSave.flush();
-    await writePending({ taskId: task.id, code, standard, createdAt: Date.now() });
+    await writePending({ taskId: task.id, code, version, createdAt: Date.now() });
     location.assign(`${CSES_ORIGIN}/problemset/submit/${task.id}/`);
   };
 
   const useTemplate = () => {
-    if (template === null || !window.confirm('Replace the code in the editor with your template?')) return;
-    changeCode(template);
+    if (!initial || !window.confirm('Replace the code in the editor with your template?')) return;
+    changeCode(initial.templates[language]);
   };
 
   if (!dock.isOpen) {
@@ -170,6 +186,9 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
         <button className={`icon plain ${isStarred ? 'on' : ''}`} onClick={toggleStar} aria-pressed={isStarred} aria-label="Star this problem" title="Star this problem">
           <Icon name="star" isFilled={isStarred} />
         </button>
+        <a className="button icon plain" href={ANALYSIS_URL} aria-label="Your analysis" title="Your analysis">
+          <Icon name="chart" />
+        </a>
         <button className="icon plain" onClick={() => void askBackground({ type: 'open-settings' })} aria-label="Settings" title="Settings">
           <Icon name="settings" />
         </button>
@@ -178,19 +197,25 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
         </button>
       </div>
       <div className="dock-body">
-        {template !== null && <CodeEditor className="main" label="Your code" theme={theme} value={code} onChange={changeCode} onRun={() => void run(tests)} />}
+        {initial && (
+          <CodeEditor key={language} className="main" label="Your code" language={language} look={look} value={code} onChange={changeCode} onRun={() => void run(tests)} onSubmit={() => void submit()} />
+        )}
         <div className="bar row" style={{ borderTop: '1px solid var(--line)', borderBottom: 0 }}>
           <button className="primary" onClick={() => void run(tests)} disabled={isBusy || tests.length === 0} title="Ctrl or Cmd + Enter">
             <Icon name="play" isFilled /> Run all tests
           </button>
-          <button onClick={() => void submit()}>Submit to CSES</button>
+          <button onClick={() => void submit()} title="Ctrl or Cmd + Shift + Enter">
+            Submit to CSES
+          </button>
           <span className="grow" />
           <button className="plain" onClick={useTemplate}>
             Use template
           </button>
-          <select aria-label="C++ version" value={standard} onChange={(event) => setStandard(event.target.value as CppStandard)}>
-            {STANDARDS.map((name) => (
-              <option key={name}>{name}</option>
+          <select aria-label="Language" value={version} disabled={isBusy} onChange={(event) => changeVersion(event.target.value as Version)}>
+            {VERSIONS.map((name) => (
+              <option key={name} value={name}>
+                {VERSION_LABELS[name]}
+              </option>
             ))}
           </select>
         </div>
@@ -225,9 +250,9 @@ export function Workspace({ task, isLoggedIn }: { task: TaskPage; isLoggedIn: bo
                 onDelete={(id) => changeTests(ownTests.filter((own) => own.id !== id))}
               />
             )}
-            {tab === 'stress' && <StressTab taskId={task.id} code={code} standard={standard} theme={theme} runner={runner} timeLimitMs={timeLimitMs} onAddTest={addTest} />}
+            {tab === 'stress' && <StressTab taskId={task.id} code={code} version={version} look={look} runner={runner} timeLimitMs={timeLimitMs} onAddTest={addTest} />}
             {tab === 'compare' && <CompareTab editorCode={code} submissions={task.submissions} />}
-            {tab !== 'compare' && <p className="muted small" style={{ marginTop: 16 }}>Code runs inside your browser. Speed and compiler differ a little from CSES, so CSES has the final word.</p>}
+            {tab !== 'compare' && <p className="muted small" style={{ marginTop: 16 }}>Code runs inside your browser. Speed and language versions differ from CSES, so CSES has the final word.</p>}
           </div>
         </div>
       </div>

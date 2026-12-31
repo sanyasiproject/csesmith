@@ -3,9 +3,12 @@ import { askBackground } from '../../github/askBackground';
 import { filePath } from '../../github/files';
 import { readToken, saveToken } from '../../github/tokenStore';
 import type { Solution } from '../../github/types';
-import { DEFAULT_SETTINGS, DEFAULT_TEMPLATE, STANDARDS } from '../../storage/constants';
+import { LANGUAGES, VERSION_LABELS, VERSIONS } from '../../languages/constants';
+import type { Language, Version } from '../../languages/types';
+import { COLOR_LABELS, DEFAULT_SETTINGS, DEFAULT_TEMPLATES, FONT_SIZES } from '../../storage/constants';
 import { readSettings, writeSettings } from '../../storage/store';
-import type { CppStandard, Settings } from '../../storage/types';
+import type { EditorColors, Settings } from '../../storage/types';
+import { CodeEditor } from '../CodeEditor';
 import { Notice, type Tone } from '../common';
 import type { Theme } from '../hooks';
 
@@ -32,6 +35,7 @@ export function Options({ theme }: { theme: Theme }) {
   const [hasToken, setHasToken] = useState(false);
   const [message, setMessage] = useState<{ tone: Tone; text: string } | null>(null);
   const [isChecking, setChecking] = useState(false);
+  const [language, setLanguage] = useState<Language>('cpp');
 
   useEffect(() => {
     void readSettings().then(setSettings);
@@ -44,6 +48,9 @@ export function Options({ theme }: { theme: Theme }) {
     setSettings(next);
     void writeSettings(next);
   };
+
+  const template = settings.templates[language];
+  const changeTemplate = (text: string) => change({ templates: { ...settings.templates, [language]: text } });
 
   const connect = async () => {
     if (!REPO_PATTERN.test(settings.repo)) return setMessage({ tone: 'warn', text: 'Write the repository as your-name/repository-name.' });
@@ -81,23 +88,59 @@ export function Options({ theme }: { theme: Theme }) {
 
         <section className="stack">
           <h2>Editor</h2>
-          <label className="field" style={{ maxWidth: 200 }}>
-            <span>C++ version</span>
-            <select value={settings.standard} onChange={(event) => change({ standard: event.target.value as CppStandard })}>
-              {STANDARDS.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Template for new problems</span>
-            <textarea rows={12} spellCheck={false} value={settings.template} onChange={(event) => change({ template: event.target.value })} />
-          </label>
-          {settings.template !== DEFAULT_TEMPLATE && (
+          <div className="columns">
+            <label className="field">
+              <span>Language</span>
+              <select value={settings.version} onChange={(event) => change({ version: event.target.value as Version })}>
+                {VERSIONS.map((name) => (
+                  <option key={name} value={name}>
+                    {VERSION_LABELS[name]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Colours</span>
+              <select value={settings.colors} onChange={(event) => change({ colors: event.target.value as EditorColors })}>
+                {Object.entries(COLOR_LABELS).map(([name, label]) => (
+                  <option key={name} value={name}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Font size</span>
+              <select value={settings.fontSize} onChange={(event) => change({ fontSize: Number(event.target.value) })}>
+                {FONT_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size} px
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="field">
+            <div className="row">
+              <h3 className="grow">Template for new problems</h3>
+              <select aria-label="Template language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+                {(Object.keys(LANGUAGES) as Language[]).map((name) => (
+                  <option key={name} value={name}>
+                    {LANGUAGES[name].name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <CodeEditor key={language} className="boxed tall" label="Template" language={language} look={{ theme, colors: settings.colors, fontSize: settings.fontSize }} value={template} onChange={changeTemplate} />
+          </div>
+          {template !== DEFAULT_TEMPLATES[language] && (
             <div>
-              <button onClick={() => window.confirm('Replace your template with the original one?') && change({ template: DEFAULT_TEMPLATE })}>Restore the original template</button>
+              <button onClick={() => window.confirm('Replace your template with the original one?') && changeTemplate(DEFAULT_TEMPLATES[language])}>Restore the original template</button>
             </div>
           )}
+          <p className="muted">
+            Shortcuts while you write code: <kbd>Ctrl/Cmd + Enter</kbd> runs all tests, <kbd>Ctrl/Cmd + Shift + Enter</kbd> submits to CSES.
+          </p>
         </section>
 
         <section className="stack">

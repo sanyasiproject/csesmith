@@ -1,0 +1,76 @@
+import { useMemo } from 'react';
+import { findSolves, listSubmissions } from '../../analysis/activity';
+import { PACE_MAX_DAYS, PACE_WEEKS } from '../../analysis/constants';
+import { dayOf, formatMonth } from '../../analysis/dates';
+import { countProgress, percent } from '../../analysis/progress';
+import type { CatalogTask } from '../../cses/types';
+import { Notice, Split } from '../common';
+import { writeAddress } from '../list/filters';
+import { Practice } from './Practice';
+import { Solving } from './Solving';
+import { Topics } from './Topics';
+import type { HistoryState } from './useHistory';
+
+// When the last problem would be solved, if the last weeks go on like this.
+function usePace({ history, isComplete }: HistoryState, left: number): string {
+  return useMemo(() => {
+    if (!history || !isComplete || left === 0) return '';
+    const today = dayOf(Date.now());
+    const recent = findSolves(listSubmissions(history)).filter((item) => dayOf(item.submittedAt) > today - PACE_WEEKS * 7).length;
+    if (recent === 0) return '';
+    const days = Math.ceil((left / recent) * PACE_WEEKS * 7);
+    const end = days > PACE_MAX_DAYS ? '' : ` At this pace you would finish the other ${left} around ${formatMonth(today + days)}.`;
+    return `In the last ${PACE_WEEKS} weeks you solved ${recent}.${end}`;
+  }, [history, isComplete, left]);
+}
+
+const Overall = ({ tasks, state }: { tasks: CatalogTask[]; state: HistoryState }) => {
+  const { solved, tried, total } = countProgress(tasks);
+  const pace = usePace(state, total - solved);
+  return (
+    <section className="card stack">
+      <div className="row spread" style={{ alignItems: 'flex-end' }}>
+        <p>
+          <span className="hero">{solved}</span> of {total} problems solved
+        </p>
+        <p>
+          <strong>{percent(solved, total)}</strong> done, <strong>{total - solved}</strong> left
+        </p>
+      </div>
+      <Split solved={solved} tried={tried} total={total} />
+      <ul className="legend">
+        <li>
+          <span className="key solved" />
+          <a href={writeAddress('problems', { status: 'solved' })}>{solved} solved</a>
+        </li>
+        <li>
+          <span className="key tried" />
+          <a href={writeAddress('problems', { status: 'attempted' })}>{tried} tried, not solved</a>
+        </li>
+        <li>
+          <span className="key" />
+          <a href={writeAddress('problems', { status: 'todo' })}>{total - solved - tried} not tried</a>
+        </li>
+      </ul>
+      {pace && <p className="muted">{pace}</p>}
+    </section>
+  );
+};
+
+export function AnalysisTab({ tasks, isLoggedIn, hideTopics, state }: { tasks: CatalogTask[]; isLoggedIn: boolean; hideTopics: boolean; state: HistoryState }) {
+  if (!isLoggedIn) {
+    return (
+      <Notice>
+        <a href="/login">Log in to CSES</a> to see your analysis.
+      </Notice>
+    );
+  }
+  return (
+    <div className="stack parts">
+      <Overall tasks={tasks} state={state} />
+      <Practice tasks={tasks} state={state} />
+      <Topics tasks={tasks} isHidden={hideTopics} />
+      <Solving tasks={tasks} history={state.history} hideTopics={hideTopics} />
+    </div>
+  );
+}

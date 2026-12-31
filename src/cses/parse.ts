@@ -1,14 +1,43 @@
 import { SELECTORS } from './constants';
-import type { CatalogTask, ResultPage, Sample, SubmissionLink, TaskPage, TaskStatus, TestResult, Verdict } from './types';
+import type { CatalogTask, ProblemList, ResultPage, Sample, SubmissionLink, SubmissionsPage, TaskPage, TaskStatus, TestResult, Verdict } from './types';
 
 const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\u00a0/g, ' ').trim();
 
 const idFrom = (href: string | null | undefined, kind: 'task' | 'result'): string | null =>
   new RegExp(`/problemset/${kind}/(\\d+)`).exec(href ?? '')?.[1] ?? null;
 
-export function isLoggedIn(doc: Document): boolean {
+// The number at the end of the profile link, or null when logged out.
+export function parseAccount(doc: Document): string | null {
   const href = doc.querySelector(SELECTORS.account)?.getAttribute('href') ?? '';
-  return href !== '' && !/\/login\/?$/.test(href);
+  const last = href.split('/').filter(Boolean).at(-1) ?? '';
+  return last === '' || last === 'login' ? null : last;
+}
+
+export const isLoggedIn = (doc: Document): boolean => parseAccount(doc) !== null;
+
+const FINNISH_CLOCK = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Helsinki',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+function finnishOffset(at: number): number {
+  const part = Object.fromEntries(FINNISH_CLOCK.formatToParts(at).map(({ type, value }) => [type, Number(value)])) as Record<string, number>;
+  return Date.UTC(part.year!, part.month! - 1, part.day, part.hour, part.minute, part.second) - at;
+}
+
+// CSES prints Finnish time and does not say so. The second look at the clock corrects the hours around a clock change.
+export function parseTime(raw: string): number | null {
+  const found = /(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/.exec(raw);
+  if (!found) return null;
+  const [year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0] = found.slice(1).map(Number);
+  const shown = Date.UTC(year, month - 1, day, hour, minute, second);
+  return shown - finnishOffset(shown - finnishOffset(shown));
 }
 
 export function parseStatus(el: Element | null | undefined, loggedIn: boolean): TaskStatus {
@@ -68,12 +97,37 @@ function parseSamples(statement: Element | null): Sample[] {
   return samples;
 }
 
+export const parseList = (doc: Document): ProblemList => ({ accountId: parseAccount(doc), tasks: parseCatalog(doc) });
+
+const JUDGED_ICONS = ['full', 'zero', 'partial', 'compile-err', 'system-err', 'skipped'];
+
+const toSubmission = (id: string, time: string, icon: Element | null): SubmissionLink => ({
+  id,
+  time,
+  accepted: !!icon?.classList.contains('full'),
+  isJudged: JUDGED_ICONS.some((name) => icon?.classList.contains(name)),
+});
+
 export function parseSubmissions(doc: Document): SubmissionLink[] {
   const links = Array.from(doc.querySelectorAll(`${SELECTORS.sidebar} a[href*="/problemset/result/"]`));
   return links.flatMap((link) => {
     const id = idFrom(link.getAttribute('href'), 'result');
-    return id ? [{ id, time: text(link), accepted: !!link.querySelector('.task-score.full') }] : [];
+    return id ? [toSubmission(id, text(link), link.querySelector('.task-score'))] : [];
   });
+}
+
+export function parseSubmissionsPage(doc: Document): SubmissionsPage {
+  const count = /number of submissions:\s*(\d+)/i.exec(text(doc.querySelector(SELECTORS.content)))?.[1];
+  const numbers = Array.from(doc.querySelectorAll(SELECTORS.otherPages)).map((link) => Number(/\/view\/\d+\/(\d+)/.exec(link.getAttribute('href') ?? '')?.[1]));
+  return {
+    accountId: parseAccount(doc),
+    total: count === undefined ? null : Number(count),
+    submissions: Array.from(doc.querySelectorAll(SELECTORS.submissionRows)).flatMap((row) => {
+      const id = idFrom(row.querySelector('a[href*="/problemset/result/"]')?.getAttribute('href'), 'result');
+      return id ? [toSubmission(id, text(row.children[0]), row.querySelector('.task-score'))] : [];
+    }),
+    otherPages: [...new Set(numbers)].filter((page) => page > 0),
+  };
 }
 
 export function parseTask(doc: Document, path: string): TaskPage | null {

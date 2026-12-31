@@ -1,12 +1,14 @@
 import type { BrowserContext, Route } from 'playwright-core';
-import { listPage, resultPage, submitPage, taskPage, type FakeTest } from '../fixtures/pages';
+import { fillList, listPage, resultPage, submitPage, taskPage, viewPage, type FakeLink, type FakeTest } from '../fixtures/pages';
 
-interface FakeSubmission {
+export interface FakeSubmission {
   id: string;
   taskId: string;
   verdict: string;
   code: string;
   tests: FakeTest[];
+  // As CSES prints it: Finnish time.
+  time?: string;
 }
 
 export interface FakeFile {
@@ -17,32 +19,40 @@ export interface FakeFile {
 // Answers for cses.fi and api.github.com, so no test ever touches a real account.
 export class FakeCses {
   isLoggedIn = true;
+  accountId = '1';
   isDark = false;
-  styles = new Map<string, string>();
+  assets = new Map<string, Buffer>();
   submissions: FakeSubmission[] = [];
   received: { language: string; option: string; code: string } | null = null;
   files = new Map<string, FakeFile>();
   commits: { path: string; message: string; branch: string | undefined }[] = [];
   githubStatus = 200;
   extraScores: Record<string, string> = {};
+  // The real list of problems, for pictures. Without it a short made-up one is used.
+  realList = '';
+  pageSize = 100;
+  // Problems whose "Results" page answers with an error.
+  brokenTasks = new Set<string>();
+  viewed: string[] = [];
+  viewDelayMs = 0;
 
   async install(context: BrowserContext): Promise<void> {
     await context.route(/^https:\/\/cses\.fi\//, (route) => this.answerCses(route));
     await context.route(/^https:\/\/api\.github\.com\//, (route) => this.answerGitHub(route));
   }
 
-  private linksOf(taskId: string): [string, string][] {
+  private linksOf(taskId: string): FakeLink[] {
+    const scoreOf = (verdict: string) => (verdict === 'ACCEPTED' ? 'full' : verdict === 'PENDING' ? 'pending' : 'zero');
     return this.submissions
       .filter((item) => item.taskId === taskId)
-      .map((item): [string, string] => [item.id, item.verdict === 'ACCEPTED' ? 'full' : 'zero'])
+      .map((item) => ({ id: item.id, score: scoreOf(item.verdict), time: item.time ?? `2026-12-0${item.id.slice(-1)} 10:00:00` }))
       .reverse();
   }
 
   private async answerCses(route: Route): Promise<void> {
     const url = new URL(route.request().url());
-    const html = (body: string) =>
-      route.fulfill({ contentType: 'text/html; charset=UTF-8', body: this.isDark ? body.replace('id="darkmode-enabled">false', 'id="darkmode-enabled">true').replace('/cses.css" id="styles"', '/cses-dark.css" id="styles"') : body });
-    const [, , kind = '', id = ''] = url.pathname.split('/');
+    const html = (body: string) => route.fulfill({ contentType: 'text/html; charset=UTF-8', body: this.dress(body) });
+    const [, , kind = '', id = '', part = ''] = url.pathname.split('/');
     if (url.pathname.startsWith('/problemset')) {
       if (kind === 'task') return html(taskPage(id, this.isLoggedIn ? this.linksOf(id) : [], this.isLoggedIn));
       if (kind === 'submit') return html(submitPage(id, this.isLoggedIn));
@@ -50,15 +60,26 @@ export class FakeCses {
         const found = this.submissions.find((item) => item.id === id);
         return found ? html(resultPage(id, found.taskId, found.verdict, found.code, found.tests, this.linksOf(found.taskId))) : route.fulfill({ status: 404, body: 'none' });
       }
+      if (kind === 'view') {
+        this.viewed.push(part ? `${id}/${part}` : id);
+        await new Promise((resolve) => setTimeout(resolve, this.viewDelayMs));
+        return this.brokenTasks.has(id) ? route.fulfill({ status: 500, body: 'no' }) : html(viewPage(id, this.isLoggedIn ? this.linksOf(id) : [], Number(part || 1), this.pageSize, this.isLoggedIn));
+      }
       const scores = { ...this.extraScores };
-      this.submissions.forEach((item) => (scores[item.taskId] = this.linksOf(item.taskId).some(([, score]) => score === 'full') ? 'full' : 'zero'));
-      return html(listPage(scores, this.isLoggedIn));
+      this.submissions.forEach((item) => (scores[item.taskId] = this.linksOf(item.taskId).some(({ score }) => score === 'full') ? 'full' : 'zero'));
+      return html(this.realList ? fillList(this.realList, scores) : listPage(scores, this.isLoggedIn));
     }
     if (url.pathname === '/course/send.php') return this.receiveSubmission(route);
     if (url.pathname.startsWith('/save/')) return route.fulfill({ contentType: 'text/plain', body: this.testFile(url.pathname) });
-    const style = this.styles.get(url.pathname);
-    if (style !== undefined) return route.fulfill({ contentType: 'text/css', body: style });
+    const asset = this.assets.get(url.pathname);
+    if (asset) return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'image/png', body: asset });
     return route.fulfill({ status: 404, body: '' });
+  }
+
+  private dress(body: string): string {
+    const page = body.replace('href="/user/1">', `href="/user/${this.accountId}">`);
+    if (!this.isDark) return page;
+    return page.replace('id="darkmode-enabled">false', 'id="darkmode-enabled">true').replace('/cses.css" id="styles"', '/cses-dark.css" id="styles"');
   }
 
   private testFile(path: string): string {

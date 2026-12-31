@@ -59,8 +59,8 @@ function explain(message: string): string {
   return note ? `${note}\n\n${clean}` : clean;
 }
 
-async function compile({ code, standard }: CompileJob): Promise<CompileReply> {
-  const flag = standard.toLowerCase();
+async function compile({ code, version }: CompileJob): Promise<CompileReply> {
+  const flag = version.toLowerCase();
   const files: Files = { 'main.cpp': code, shim: SHIM };
   const header = /#\s*include\s*<bits\/stdc\+\+\.h>/.test(code) ? await preparedHeader(flag) : null;
   if (header) Object.assign(files, { 'prefix.h': PREFIX, 'prefix.pch': header });
